@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motodalys – naudotos motociklų ir motorolerių detalės</title>
+<meta name="description" content="Naudotos motociklų, motorolerių, mopedų ir ATV detalės iš laužynų ir privačių pardavėjų Lietuvoje.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="./">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="4"/><path d="M16 4v8M16 20v8M4 16h8M20 16h8"/></svg>
+      Motodalys
+    </a>
+    <nav class="nav">
+      <button class="btn" id="btnMine" type="button" hidden>Mano skelbimai</button>
+      <button class="btn" id="btnAuth" type="button">Prisijungti</button>
+      <button class="btn" id="btnOut" type="button" hidden>Atsijungti</button>
+      <button class="btn primary" id="btnAdd" type="button">+ Įkelti skelbimą</button>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Naudotos motociklų ir motorolerių detalės</h1>
+    <p>Pasirinkite savo transporto priemonę arba įveskite detalės kodą ir raskite tinkamas detales iš laužynų bei privačių pardavėjų.</p>
+  </section>
+
+  <form class="search" id="search" onsubmit="return false" aria-label="Detalių paieška">
+    <div class="field"><label for="fType">Tipas</label><select id="fType"></select></div>
+    <div class="field"><label for="fBrand">Markė</label><select id="fBrand"></select></div>
+    <div class="field"><label for="fModel">Modelis</label><select id="fModel"></select></div>
+    <div class="field"><label for="fCat">Kategorija</label><select id="fCat"></select></div>
+    <div class="field wide"><label for="fQ">Detalės kodas arba pavadinimas</label><input id="fQ" type="search" placeholder="pvz. amortizatorius arba 5VY"></div>
+  </form>
+
+  <div class="bar">
+    <div class="chips" id="conds" role="group" aria-label="Būklė"></div>
+    <div class="inline"><label for="fMax">Iki</label><input id="fMax" type="number" min="0" step="10" placeholder="€"></div>
+    <select id="fCity" aria-label="Miestas"></select>
+    <select id="fSeller" aria-label="Pardavėjo tipas"><option value="">Visi pardavėjai</option><option value="private">Privatūs asmenys</option><option value="shop">Parduotuvės ir laužynai</option></select>
+    <span class="sp"></span>
+    <span class="count" id="count"></span>
+    <select id="fSort" aria-label="Rikiavimas"><option value="new">Naujausi</option><option value="pa">Pigiausi</option><option value="pd">Brangiausi</option></select>
+  </div>
+
+  <main class="grid" id="grid" aria-live="polite"></main>
+  <div class="more"><button class="btn" id="btnMore" type="button" hidden>Rodyti daugiau</button></div>
+
+  <footer>Motodalys · naudotų motociklų, motorolerių, mopedų ir ATV detalių skelbimai.</footer>
+</div>
+
+<div class="sheet" id="detail" hidden><div class="panel" role="dialog" aria-modal="true" aria-label="Skelbimas"><div id="dBody"></div></div></div>
+
+<div class="sheet" id="auth" hidden>
+  <div class="panel narrow" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <header><h2 id="authTitle">Prisijungimas</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div class="tabs"><button type="button" class="chip" id="tabLogin" aria-pressed="true">Prisijungti</button><button type="button" class="chip" id="tabSignup" aria-pressed="false">Registruotis</button></div>
+    <form class="form1" id="authForm">
+      <div class="field" id="nameRow" hidden><label for="uName">Vardas arba parduotuvės pavadinimas</label><input id="uName" autocomplete="name"></div>
+      <div class="field"><label for="uEmail">El. paštas</label><input id="uEmail" type="email" required autocomplete="email"></div>
+      <div class="field"><label for="uPass">Slaptažodis</label><input id="uPass" type="password" minlength="6" required autocomplete="current-password"></div>
+      <div class="msg" id="authMsg" role="status"></div>
+      <button class="btn primary" type="submit" id="authGo">Prisijungti</button>
+    </form>
+  </div>
+</div>
+
+<div class="sheet" id="add" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="aTitle">
+    <header><h2 id="aTitle">Naujas skelbimas</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <form class="form" id="addForm">
+      <div class="field full"><label for="aPhotos">1. Nufotografuokite detalę (iki 5 nuotraukų)</label><input id="aPhotos" type="file" accept="image/*" multiple><div class="thumbs" id="thumbs"></div></div>
+      <div class="field full"><label for="aTitleIn">Pavadinimas</label><input id="aTitleIn" placeholder="pvz. Priekinis amortizatorius" minlength="3" maxlength="120" required></div>
+      <div class="field"><label for="aType">Tipas</label><select id="aType" required></select></div>
+      <div class="field"><label for="aBrand">Markė</label><select id="aBrand" required></select></div>
+      <div class="field"><label for="aModel">Modelis</label><select id="aModel" required></select></div>
+      <div class="field"><label for="aYears">Metai</label><input id="aYears" placeholder="2015-2019"></div>
+      <div class="field"><label for="aCat">Kategorija</label><select id="aCat" required></select></div>
+      <div class="field"><label for="aCode">Detalės kodas (OEM)</label><input id="aCode" placeholder="neprivaloma"></div>
+      <div class="field"><label for="aCond">Būklė</label><select id="aCond"><option>Nauja</option><option>Gera</option><option selected>Naudota</option><option>Dalims</option></select></div>
+      <div class="field"><label for="aPrice">Kaina, €</label><input id="aPrice" type="number" min="1" step="0.01" required></div>
+      <div class="field"><label for="aCityIn">Miestas</label><select id="aCityIn" required></select></div>
+      <div class="field"><label for="aWho">Aš esu</label><select id="aWho"><option value="private">Privatus asmuo</option><option value="shop">Parduotuvė / laužynas</option></select></div>
+      <div class="field"><label for="aPhone">Telefonas (rodomas tik prisijungusiems)</label><input id="aPhone" type="tel" placeholder="+370..." autocomplete="tel"></div>
+      <div class="field full"><label for="aDesc">Aprašymas</label><textarea id="aDesc" rows="3" maxlength="2000"></textarea></div>
+      <div class="field full"><label for="aXModel">Tinka ir kitiems modeliams (neprivaloma)</label>
+        <div class="addrow"><select id="aXModel"></select><button class="btn" type="button" id="aXAdd">Pridėti</button></div>
+        <div class="fits" id="aXList"></div></div>
+      <div class="msg full" id="addMsg" role="status"></div>
+      <div class="full actions"><button class="btn" type="button" data-close>Atšaukti</button><button class="btn primary" type="submit" id="addGo">Paskelbti</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="sheet" id="mine" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <header><h2 id="mTitle">Mano skelbimai</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div id="mBody"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
