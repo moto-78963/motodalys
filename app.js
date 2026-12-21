@@ -214,6 +214,7 @@ function setAuthMode(mode) {
   $('tabLogin').setAttribute('aria-pressed', String(mode === 'login'));
   $('tabSignup').setAttribute('aria-pressed', String(mode === 'signup'));
   $('nameRow').hidden = mode !== 'signup';
+  $('consentRow').hidden = mode !== 'signup';
   $('authTitle').textContent = mode === 'login' ? 'Prisijungimas' : 'Registracija';
   $('authGo').textContent = mode === 'login' ? 'Prisijungti' : 'Registruotis';
   $('uPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
@@ -230,6 +231,7 @@ function authError(e) {
 async function submitAuth(e) {
   e.preventDefault();
   const email = $('uEmail').value.trim(), password = $('uPass').value;
+  if (authMode === 'signup' && !$('uAgree').checked) { setMsg('authMsg', 'Pažymėkite, kad sutinkate su taisyklėmis ir privatumo politika.', 'err'); return; }
   $('authGo').disabled = true; setMsg('authMsg', '');
   try {
     if (authMode === 'login') {

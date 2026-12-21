@@ -49,7 +49,10 @@
   <main class="grid" id="grid" aria-live="polite"></main>
   <div class="more"><button class="btn" id="btnMore" type="button" hidden>Rodyti daugiau</button></div>
 
-  <footer>Motodalys · naudotų motociklų, motorolerių, mopedų ir ATV detalių skelbimai.</footer>
+  <footer>
+    <span>Motodalys · naudotų motociklų, motorolerių, mopedų ir ATV detalių skelbimai.</span>
+    <nav class="flinks" aria-label="Teisinė informacija"><a href="taisykles.html">Naudojimo taisyklės</a><a href="privatumas.html">Privatumo politika</a></nav>
+  </footer>
 </div>
 
 <div class="sheet" id="detail" hidden><div class="panel" role="dialog" aria-modal="true" aria-label="Skelbimas"><div id="dBody"></div></div></div>
@@ -62,6 +65,7 @@
       <div class="field" id="nameRow" hidden><label for="uName">Vardas arba parduotuvės pavadinimas</label><input id="uName" autocomplete="name"></div>
       <div class="field"><label for="uEmail">El. paštas</label><input id="uEmail" type="email" required autocomplete="email"></div>
       <div class="field"><label for="uPass">Slaptažodis</label><input id="uPass" type="password" minlength="6" required autocomplete="current-password"></div>
+      <div class="field consent" id="consentRow" hidden><label class="check"><input id="uAgree" type="checkbox"> <span>Esu bent 18 metų ir sutinku su <a href="taisykles.html" target="_blank" rel="noopener">naudojimo taisyklėmis</a> bei susipažinau su <a href="privatumas.html" target="_blank" rel="noopener">privatumo politika</a>.</span></label></div>
       <div class="msg" id="authMsg" role="status"></div>
       <button class="btn primary" type="submit" id="authGo">Prisijungti</button>
     </form>
