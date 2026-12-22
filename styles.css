@@ -178,3 +178,8 @@ footer{color:var(--muted);font-size:.85rem;padding-block:20px 32px;border-top:1p
 .tile{display:inline-flex;align-items:center}
 .mono{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;margin-right:8px;font-size:10px;font-weight:700;letter-spacing:.02em;color:#fff;flex:none}
 .letter{flex:0 0 100%;width:100%;margin:10px 0 2px;font-weight:700;font-size:1.05rem;color:var(--ink,inherit)}
+.showpass{margin-top:8px;font-size:.9rem}
+.pmeter{list-style:none;margin:8px 0 0;padding:0;font-size:.85rem;display:grid;gap:2px}
+.pmeter .ok{color:#1b7a43}
+.pmeter .no{color:#6b7280}
+.pmeter .lvl{margin-top:4px}

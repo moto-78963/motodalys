@@ -248,7 +248,7 @@ function setAuthMode(mode) {
   $('uPassLbl').textContent = np ? 'Naujas slaptažodis' : 'Slaptažodis';
   $('authTitle').textContent = lg ? 'Prisijungimas' : su ? 'Registracija' : fg ? 'Slaptažodžio atkūrimas' : 'Naujas slaptažodis';
   $('authGo').textContent = lg ? 'Prisijungti' : su ? 'Registruotis' : fg ? 'Siųsti atkūrimo nuorodą' : 'Išsaugoti slaptažodį';
-  $('uPass').autocomplete = lg ? 'current-password' : 'new-password';
+  $('uPass').autocomplete = lg ? 'current-password' : 'new-password'; $('uPass').minLength = lg ? 1 : 10; $('passMeter').hidden = !(su || np); $('uPass').type = 'password'; $('showPass').checked = false; updatePassMeter();
 }
 function authError(e) {
   const m = (e && e.message) || '';
@@ -261,9 +261,27 @@ function authError(e) {
   if (/password/i.test(m)) return 'Slaptažodis turi būti bent 6 simbolių.';
   return 'Nepavyko: ' + m;
 }
+function passChecks(p) {
+  return [
+    ['Bent 10 simbolių', p.length >= 10],
+    ['Didžioji raidė (A-Z)', /[A-ZĄČĘĖĮŠŲŪŽ]/.test(p)],
+    ['Mažoji raidė (a-z)', /[a-ząčęėįšųūž]/.test(p)],
+    ['Skaitmuo (0-9)', /[0-9]/.test(p)],
+    ['Nėra paprasto žodžio ar sekos', !/(password|slaptazodis|slaptažodis|qwerty|123456|abcdef|motodalys)/i.test(p)]
+  ];
+}
+function passOk(p) { return passChecks(p).every((x) => x[1]); }
+function updatePassMeter() {
+  const p = $('uPass').value;
+  const ch = passChecks(p);
+  const strong = passOk(p) && (p.length >= 14 || /[^A-Za-z0-9ĄČĘĖĮŠŲŪŽąčęėįšųūž]/.test(p));
+  const label = !p ? '' : (!passOk(p) ? 'Silpnas' : (strong ? 'Stiprus' : 'Tinkamas'));
+  $('passMeter').innerHTML = ch.map((x) => `<li class="${x[1] ? 'ok' : 'no'}">${x[1] ? '✓' : '○'} ${x[0]}</li>`).join('') + (label ? `<li class="lvl"><strong>Slaptažodis: ${label}</strong></li>` : '');
+}
 async function submitAuth(e) {
   e.preventDefault();
   const email = $('uEmail').value.trim(), password = $('uPass').value;
+  if ((authMode === 'signup' || authMode === 'newpass') && !passOk(password)) { setMsg('authMsg', 'Slaptažodis per silpnas. Reikia bent 10 simbolių, didžiosios ir mažosios raidės bei skaitmens.', 'err'); return; }
   if (authMode === 'signup' && !$('uAgree').checked) { setMsg('authMsg', 'Pažymėkite, kad sutinkate su taisyklėmis ir privatumo politika.', 'err'); return; }
   $('authGo').disabled = true; setMsg('authMsg', '');
   try {
@@ -919,6 +937,7 @@ async function start() {
     const c = e.target.closest('.card'); if (c) location.hash = '#listing/' + c.dataset.id;
   };
   renderTiles(); $('tilesWrap').onclick = tilesClick;
+  $('uPass').oninput = updatePassMeter; $('showPass').onchange = () => { $('uPass').type = $('showPass').checked ? 'text' : 'password'; };
   $('btnAdmin').onclick = openAdmin; $('adBody').onclick = adminClick; $('adQ').oninput = renderAdmin;
   $('btnAdd').onclick = () => { resetEdit();
     if (!user) { pendingAction = () => showSheet('add'); openAuth('login', 'Norėdami įkelti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
