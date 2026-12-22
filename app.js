@@ -47,8 +47,29 @@ const modelLabel = (m) => { const b = brandOf(m.brand_id); return b ? `${b.name}
 const ICON = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="8"/><circle cx="24" cy="24" r="3"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6M11 11l4 4M33 33l4 4M37 11l-4 4M15 33l-4 4"/></svg>';
 
 function showSheet(id) { $(id).hidden = false; }
+async function openSeller(id) {
+  closeAll();
+  $('sBody').innerHTML = '<p class="fit">Kraunama…</p>';
+  showSheet('seller');
+  const [pr, ls] = await Promise.all([
+    sb.from('profiles').select('display_name,seller_type,city,created_at').eq('id', id).maybeSingle(),
+    sb.from('listings').select('id,title,price,city,condition,listing_photos(path,sort)').eq('seller_id', id).eq('status', 'active').order('created_at', { ascending: false })
+  ]);
+  const p = pr.data;
+  if (!p) { $('sBody').innerHTML = '<p class="fit">Pardavėjas nerastas.</p>'; return; }
+  const rows = ls.data || [];
+  const type = p.seller_type === 'shop' ? 'Parduotuvė / laužynas' : 'Privatus pardavėjas';
+  const since = (p.created_at || '').slice(0, 10);
+  $('sBody').innerHTML = `<h3 style="margin:0 0 4px">${esc(p.display_name || 'Pardavėjas')}</h3>
+    <div class="fit">${type}${p.city ? ' · ' + esc(p.city) : ''}${since ? ' · Nuo ' + esc(since) : ''}</div>
+    <h4 style="margin:16px 0 8px">Aktyvūs skelbimai (${rows.length})</h4>` +
+    (rows.length ? rows.map(l => {
+      const ph = sortedPhotos(l)[0];
+      return `<button type="button" class="srow" data-id="${esc(l.id)}"><div class="ph">${ph ? `<img loading="lazy" alt="" src="${esc(photoUrl(ph.path))}">` : ICON}</div><div><strong>${esc(l.title)}</strong><div class="price">${eur(l.price)}</div><div class="fit">${esc(l.city || '')} · ${esc(l.condition || '')}</div></div></button>`;
+    }).join('') : '<p class="fit">Šiuo metu aktyvių skelbimų nėra.</p>');
+}
 function closeAll() {
-  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart', 'offer', 'favs', 'chat', 'admin'].forEach((i) => { $(i).hidden = true; });
+  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart', 'offer', 'favs', 'chat', 'admin', 'seller'].forEach((i) => { $(i).hidden = true; });
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -193,13 +214,14 @@ async function openListing(id) {
     <div class="price" style="font-size:1.8rem;margin-top:12px">${eur(l.price)}</div>${shipLine(l.ship_price, l.ship_days)}
     <dl class="dl"><dt>Kategorija</dt><dd>${esc(l.categories ? l.categories.name : '')}</dd><dt>Nuimta nuo</dt><dd>${esc(veh)}</dd>
     <dt>Detalės kodas</dt><dd class="code" style="font-size:.9rem">${esc(l.oem_code || 'nenurodytas')}</dd><dt>Miestas</dt><dd>${esc(l.city)}</dd>
-    <dt>Pardavėjas</dt><dd>${esc(l.profiles ? l.profiles.display_name : '')} · ${who}</dd></dl>
+    <dt>Pardavėjas</dt><dd><button type="button" class="linkbtn" id="sellerBtn">${esc(l.profiles ? l.profiles.display_name : '') || 'Pardavėjas'}</button> · ${who}</dd></dl>
     ${l.description ? `<p style="margin:0 0 12px;white-space:pre-wrap">${esc(l.description)}</p>` : ''}
     ${fits.length ? `<h3 style="font-size:1rem">Tinka šiems modeliams</h3><div class="fits">${fits.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
     <div class="contact">${canBuy ? '<button class="btn primary" type="button" id="buyBtn">Pirkti</button><button class="btn" type="button" id="cartBtn">Į krepšelį</button><button class="btn" type="button" id="offerBtn">Siūlyti kainą</button><button class="btn" type="button" id="msgBtn">Rašyti pardavėjui</button>' : ''}<button class="btn${canBuy ? '' : ' primary'}" type="button" id="showPhone">Rodyti telefoną</button><button class="btn" type="button" id="favBtn" data-id="${esc(l.id)}">${favs.has(l.id) ? '♥ Mėgstamiausiuose' : '♡ Į mėgstamiausius'}</button><span id="phone" class="code" style="font-size:1rem"></span></div>
     <p class="fit" style="margin:10px 0 0">Prieš pirkdami pasitikslinkite detalės būklę ir suderinamumą su pardavėju.</p>`;
   showSheet('detail');
   $('favBtn').onclick = () => toggleFav(l.id);
+  $('sellerBtn').onclick = () => openSeller(l.seller_id);
   if (canBuy) {
     $('buyBtn').onclick = () => startOrder(l);
     $('offerBtn').onclick = () => startOffer(l);
@@ -939,6 +961,7 @@ async function start() {
   renderTiles(); $('tilesWrap').onclick = tilesClick;
   $('uPass').oninput = updatePassMeter; $('showPass').onchange = () => { $('uPass').type = $('showPass').checked ? 'text' : 'password'; };
   $('btnAdmin').onclick = openAdmin; $('adBody').onclick = adminClick; $('adQ').oninput = renderAdmin;
+$('sBody').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { const id = b.dataset.id; closeAll(); openListing(id); } };
   $('btnAdd').onclick = () => { resetEdit();
     if (!user) { pendingAction = () => showSheet('add'); openAuth('login', 'Norėdami įkelti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
     showSheet('add');
