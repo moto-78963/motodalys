@@ -1196,6 +1196,10 @@ async function payReturn() {
   history.replaceState(null, '', location.pathname + location.hash);
   if (pay === 'cancel') { toast('Apmokėjimas nutrauktas'); return; }
   if (!user) { toast('Prisijunkite, kad matytumėte būseną'); return; }
+  if (st === 'refresh') {
+    const r0 = await payFn({ action: 'onboard' });
+    if (r0.url) { location.href = r0.url; return; }
+  }
   if (sid) {
     const r = await payFn({ action: 'verify', sid });
     toast(r.paid ? 'Apmokėjimas gautas. Ačiū!' : 'Apmokėjimas dar nepatvirtintas');

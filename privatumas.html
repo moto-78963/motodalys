@@ -32,10 +32,11 @@
       <tr><td>Skelbimo turinys: pavadinimas, aprašymas, kaina, miestas, nuotraukos, tinkamumas modeliams</td><td>Skelbimo paskelbimas ir rodymas svetainėje</td><td>Sutarties vykdymas</td></tr>
       <tr><td>Telefono numeris</td><td>Rodomas tik prisijungusiems naudotojams, kad pirkėjas galėtų susisiekti su pardavėju</td><td>Sutarties vykdymas ir jūsų sutikimas, kai numerį nurodote patys</td></tr>
       <tr><td>Užsakymo duomenys: vardas, telefonas, paštomatas ar pristatymo adresas, žinutė pardavėjui, pasirinktas apmokėjimo būdas</td><td>Užsakymo perdavimas pardavėjui ir jo vykdymas</td><td>Sutarties vykdymas</td></tr>
+      <tr><td>Apmokėjimo būsena ir suma (kortelės duomenų nesaugome)</td><td>Apmokėjimo patvirtinimas pirkėjui ir pardavėjui</td><td>Sutarties vykdymas</td></tr>
       <tr><td>Žinutės tarp naudotojų, kainos pasiūlymai ir mėgstamiausių skelbimų sąrašas</td><td>Pirkėjo ir pardavėjo bendravimas dėl detalės, pasiūlymų valdymas, jūsų išsaugotų skelbimų rodymas</td><td>Sutarties vykdymas</td></tr>
       <tr><td>Techniniai duomenys: IP adresas, naršyklės tipas, užklausų laikas</td><td>Svetainės veikimas, saugumas, piktnaudžiavimo prevencija</td><td>Teisėtas interesas (6 str. 1 d. f p.)</td></tr>
     </table>
-    <p>Mes nerenkame mokėjimo kortelių duomenų ir kol kas nevykdome mokėjimų per svetainę.</p>
+    <p>Kortelės duomenų Motodalys nemato ir nesaugo: apmokėjimo puslapį teikia Stripe. Mes gauname tik informaciją, kad užsakymas apmokėtas, ir sumą.</p>
 
     <h2>2.1. Kas matoma kitiems</h2>
     <ul>
@@ -53,6 +54,7 @@
     <p>Naudojame šiuos paslaugų teikėjus, kurie tvarko duomenis mūsų vardu:</p>
     <ul>
       <li><strong>Supabase</strong> – duomenų bazė, prisijungimai ir nuotraukų saugykla. Serveriai Frankfurte (Vokietija, ES).</li>
+      <li><strong>Stripe Payments Europe, Ltd.</strong> (Airija) – apmokėjimų kortele apdorojimas ir išmokos pardavėjams. Stripe tikrina pardavėjų tapatybę ir banko sąskaitą bei apdoroja pirkėjo kortelės duomenis pagal savo privatumo politiką (stripe.com/privacy).</li>
       <li><strong>Vercel</strong> – svetainės talpinimas.</li>
       <li><strong>Resend</strong> – paskyros patvirtinimo, slaptažodžio atkūrimo ir pranešimų apie naujus užsakymus, kainos pasiūlymus bei žinutes laiškų siuntimas (serveriai Airijoje, ES).</li>
       <li><strong>UAB Interneto vizija (iv.lt)</strong> – domeno vardas.</li>
