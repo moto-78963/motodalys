@@ -185,6 +185,7 @@
 <div class="sheet" id="mine" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mTitle">
     <header><h2 id="mTitle">Mano skelbimai</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div class="field"><button class="btn" type="button" id="btnImport">Importuoti iš Excel / CSV</button></div>
     <div id="mBody"></div>
   </div>
 </div>
@@ -201,6 +202,19 @@
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sTitle">
     <header><h2 id="sTitle">Pardavėjas</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
     <div id="sBody"></div>
+  </div>
+</div>
+
+<div class="sheet" id="import" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="impTitle">
+    <header><h2 id="impTitle">Importuoti skelbimus</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <p class="fit">Daugiausia 200 skelbimų vienu kartu. Privalomi stulpeliai: Pavadinimas, Tipas, Markė, Kategorija, Kaina, Miestas.</p>
+    <div class="field"><button class="btn" type="button" id="impTpl">1. Atsisiųsti šabloną (CSV)</button></div>
+    <div class="field"><label for="impFile">2. Užpildytas failas (.xlsx arba .csv)</label><input id="impFile" type="file" accept=".xlsx,.xls,.csv"></div>
+    <div class="field"><label for="impPhotos">3. Nuotraukos (nebūtina): pasirinkite visas iš aplanko, o stulpelyje „Nuotraukos“ įrašykite failų pavadinimus</label><input id="impPhotos" type="file" accept="image/*" multiple><div class="fit" id="impPhotoInfo"></div></div>
+    <div id="impBody"></div>
+    <div class="msg" id="impMsg" role="status"></div>
+    <button class="btn primary" type="button" id="impGo" disabled>Importuoti</button>
   </div>
 </div>
 

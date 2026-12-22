@@ -69,7 +69,7 @@ async function openSeller(id) {
     }).join('') : '<p class="fit">Šiuo metu aktyvių skelbimų nėra.</p>');
 }
 function closeAll() {
-  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart', 'offer', 'favs', 'chat', 'admin', 'seller'].forEach((i) => { $(i).hidden = true; });
+  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart', 'offer', 'favs', 'chat', 'admin', 'seller', 'import'].forEach((i) => { $(i).hidden = true; });
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -500,6 +500,177 @@ async function submitListing(e) {
 }
 
 // ---------- mano skelbimai ----------
+let impRows = [];
+let impRaw = [];
+let impFiles = new Map();
+const IMP_COLS = ['Pavadinimas', 'Tipas', 'Markė', 'Modelis', 'Kategorija', 'Metai', 'Kodas', 'Būklė', 'Kaina', 'Miestas', 'Aprašymas', 'Siuntimo kaina', 'Siuntimo dienos', 'Nuotraukos'];
+function impNorm(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').toLowerCase(); }
+function impNum(s) { const t = String(s == null ? '' : s).replace(/[€\s]/g, '').replace(',', '.'); if (t === '') return null; const n = Number(t); return isNaN(n) ? null : n; }
+function impParseCsv(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const cnt = (c) => first.split(c).length - 1;
+  const d = cnt(';') >= cnt(',') && cnt(';') >= cnt('\t') ? ';' : (cnt('\t') > cnt(',') ? '\t' : ',');
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === d) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+async function impReadFile(file) {
+  const buf = await file.arrayBuffer();
+  if (/\.xlsx?$/i.test(file.name)) {
+    if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('Nepavyko įkelti Excel skaitytuvo')); document.head.appendChild(s); });
+    const wb = XLSX.read(buf, { type: 'array' });
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+  }
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('windows-1257').decode(buf); }
+  return impParseCsv(text);
+}
+function impValidate(rows) {
+  const head = (rows[0] || []).map(impNorm);
+  const col = (n) => head.indexOf(impNorm(n));
+  const miss = ['Pavadinimas', 'Tipas', 'Markė', 'Kategorija', 'Kaina', 'Miestas'].filter((n) => col(n) < 0);
+  if (miss.length) throw new Error('faile trūksta stulpelių: ' + miss.join(', '));
+  const cities = [...$('aCityIn').options].map((o) => o.text);
+  const conds = ['Nauja', 'Gera', 'Naudota', 'Dalims'];
+  const out = [];
+  rows.slice(1).forEach((r, idx) => {
+    if (!r.some((v) => String(v).trim())) return;
+    const g = (n) => { const c = col(n); return c < 0 ? '' : String(r[c] == null ? '' : r[c]).trim(); };
+    const o = { line: idx + 2, errs: [], warns: [] };
+    o.title = g('Pavadinimas').slice(0, 120);
+    if (!o.title) o.errs.push('nėra pavadinimo');
+    const t = TYPES.find((x) => impNorm(x) === impNorm(g('Tipas')));
+    if (!t) o.errs.push('neteisingas tipas (Motociklas, Motoroleris, Mopedas, ATV, Vandens motociklas)');
+    const b = t && brands.find((x) => x.vehicle_type === t && impNorm(x.name) === impNorm(g('Markė')));
+    if (t && !b) o.errs.push('nerasta markė „' + g('Markė') + '“ tipui ' + t);
+    if (b) {
+      const mm = models.filter((m) => String(m.brand_id) === String(b.id));
+      let m = g('Modelis') ? mm.find((x) => impNorm(x.name) === impNorm(g('Modelis'))) : null;
+      if (!m) {
+        m = mm.find((x) => impNorm(x.name) === impNorm('Kitas modelis'));
+        if (g('Modelis')) o.warns.push('modelis „' + g('Modelis') + '“ nerastas, naudotas „Kitas modelis“');
+      }
+      if (m) o.model_id = m.id; else o.errs.push('markei nėra modelių');
+    }
+    const c = cats.find((x) => impNorm(x.name) === impNorm(g('Kategorija')));
+    if (c) o.category_id = c.id; else o.errs.push('nerasta kategorija „' + g('Kategorija') + '“');
+    o.years = g('Metai') || null;
+    o.oem_code = g('Kodas') || null;
+    const cond = g('Būklė') ? conds.find((x) => impNorm(x) === impNorm(g('Būklė'))) : 'Naudota';
+    if (cond) o.condition = cond; else o.errs.push('neteisinga būklė (Nauja, Gera, Naudota, Dalims)');
+    const price = impNum(g('Kaina'));
+    if (price == null || price < 0 || price > 1000000) o.errs.push('neteisinga kaina'); else o.price = price;
+    const city = cities.find((x) => impNorm(x) === impNorm(g('Miestas')));
+    if (city) o.city = city;
+    else if (g('Miestas')) { o.city = 'Kita'; o.warns.push('miestas „' + g('Miestas') + '“ sąraše nerastas, nustatyta „Kita“'); }
+    else o.errs.push('nėra miesto');
+    o.description = g('Aprašymas') || null;
+    const sp = impNum(g('Siuntimo kaina'));
+    if (g('Siuntimo kaina') !== '' && (sp == null || sp < 0 || sp > 500)) o.errs.push('siuntimo kaina turi būti 0–500'); else o.ship_price = sp;
+    const sd = impNum(g('Siuntimo dienos'));
+    if (g('Siuntimo dienos') !== '' && (sd == null || sd < 1 || sd > 30 || !Number.isInteger(sd))) o.errs.push('siuntimo dienos turi būti sveikas skaičius 1–30'); else o.ship_days = sd;
+    o.photos = g('Nuotraukos').split(/[|,;]/).map((s) => s.trim()).filter(Boolean).slice(0, 10);
+    o.photos.forEach((n) => { if (!impFiles.has(n.toLowerCase())) o.warns.push('nuotrauka „' + n + '“ nepasirinkta'); });
+    out.push(o);
+  });
+  return out;
+}
+function impRender() {
+  const ok = impRows.filter((r) => !r.errs.length);
+  $('impBody').innerHTML = impRows.length ? `<p class="fit">Eilučių: ${impRows.length} · tinkamų: ${ok.length} · su klaidomis: ${impRows.length - ok.length}</p>` + impRows.map((r) => `<div class="irow${r.errs.length ? ' bad' : ''}"><strong>${esc(r.title || '(be pavadinimo)')}</strong> <span class="fit">eilutė ${r.line}${r.price != null ? ' · ' + eur(r.price) : ''}</span>${r.errs.map((e) => `<div class="ierr">✗ ${esc(e)}</div>`).join('')}${r.warns.map((w) => `<div class="fit">⚠ ${esc(w)}</div>`).join('')}</div>`).join('') : '';
+  $('impGo').disabled = !ok.length;
+  $('impGo').textContent = ok.length ? `Importuoti ${ok.length} skelbimų` : 'Importuoti';
+}
+async function impOnFile() {
+  const f = $('impFile').files[0];
+  if (!f) return;
+  setMsg('impMsg', 'Skaitoma...');
+  try {
+    impRaw = await impReadFile(f);
+    if (impRaw.length - 1 > 200) throw new Error('per daug eilučių (daugiausia 200 vienu kartu)');
+    impRows = impValidate(impRaw);
+    setMsg('impMsg', '');
+  } catch (e) {
+    impRaw = []; impRows = [];
+    setMsg('impMsg', 'Klaida: ' + e.message, 'err');
+  }
+  impRender();
+}
+function impOnPhotos() {
+  impFiles = new Map();
+  [...$('impPhotos').files].forEach((f) => impFiles.set(f.name.toLowerCase(), f));
+  $('impPhotoInfo').textContent = impFiles.size ? 'Pasirinkta nuotraukų: ' + impFiles.size : '';
+  if (impRaw.length) { try { impRows = impValidate(impRaw); impRender(); } catch (e) { /* klaida jau parodyta */ } }
+}
+function impTemplate() {
+  const rows = [IMP_COLS, ['(pavyzdys) Variklis CBR600RR', 'Motociklas', 'Honda', 'CBR600RR', 'Variklis', '2003-2006', 'PC37E', 'Naudota', '450', 'Vilnius', 'Veikiantis variklis, nuvažiuota 32000 km', '15', '3', 'variklis1.jpg, variklis2.jpg']];
+  const csv = '\uFEFF' + rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'skelbimu-sablonas.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function impOpen() {
+  if (!user) { openAuth('login'); return; }
+  closeAll();
+  impRows = []; impRaw = []; impFiles = new Map();
+  $('impFile').value = ''; $('impPhotos').value = ''; $('impBody').innerHTML = ''; $('impPhotoInfo').textContent = '';
+  setMsg('impMsg', ''); $('impGo').disabled = true; $('impGo').textContent = 'Importuoti';
+  showSheet('import');
+}
+async function impRun() {
+  if (!user) { openAuth('login'); return; }
+  const ok = impRows.filter((r) => !r.errs.length);
+  if (!ok.length) return;
+  $('impGo').disabled = true;
+  let done = 0, photoFail = 0;
+  try {
+    for (let i = 0; i < ok.length; i += 25) {
+      const chunk = ok.slice(i, i + 25);
+      setMsg('impMsg', `Kuriami skelbimai ${Math.min(i + 25, ok.length)}/${ok.length}...`);
+      const ins = await sb.from('listings').insert(chunk.map((r) => ({ seller_id: user.id, title: r.title, description: r.description, category_id: r.category_id, model_id: r.model_id, years: r.years, oem_code: r.oem_code, condition: r.condition, price: r.price, ship_price: r.ship_price, ship_days: r.ship_days, city: r.city }))).select('id');
+      if (ins.error) throw ins.error;
+      chunk.forEach((r, k) => { r.id = ins.data[k].id; });
+      done += chunk.length;
+    }
+    const jobs = [];
+    ok.forEach((r) => r.photos.forEach((n, si) => { const f = impFiles.get(n.toLowerCase()); if (f && r.id) jobs.push({ r, f, si }); }));
+    let k = 0;
+    const worker = async () => {
+      while (k < jobs.length) {
+        const j = jobs[k++];
+        setMsg('impMsg', `Keliamos nuotraukos ${Math.min(k, jobs.length)}/${jobs.length}...`);
+        try {
+          const blob = await shrink(j.f);
+          const path = `${user.id}/${j.r.id}/${j.si}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+          const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg' });
+          if (up.error) throw up.error;
+          const pr = await sb.from('listing_photos').insert({ listing_id: j.r.id, path, sort: j.si });
+          if (pr.error) throw pr.error;
+        } catch (e) { console.error(e); photoFail++; }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    impRows = []; impRaw = []; impFiles = new Map();
+    closeAll();
+    toast(`Importuota skelbimų: ${done}` + (photoFail ? `, nepavyko įkelti nuotraukų: ${photoFail}` : ''));
+    runSearch(true);
+    openMine();
+  } catch (e) {
+    console.error(e);
+    setMsg('impMsg', `Importas sustojo po ${done} skelbimų: ` + (e.message || 'nežinoma klaida'), 'err');
+    if (done) runSearch(true);
+  } finally { $('impGo').disabled = false; }
+}
 async function openMine() {
   if (!user) { openAuth('login'); return; }
   $('mBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('mine');
@@ -961,6 +1132,7 @@ async function start() {
   renderTiles(); $('tilesWrap').onclick = tilesClick;
   $('uPass').oninput = updatePassMeter; $('showPass').onchange = () => { $('uPass').type = $('showPass').checked ? 'text' : 'password'; };
   $('btnAdmin').onclick = openAdmin; $('adBody').onclick = adminClick; $('adQ').oninput = renderAdmin;
+$('btnImport').onclick = impOpen; $('impTpl').onclick = impTemplate; $('impFile').onchange = impOnFile; $('impPhotos').onchange = impOnPhotos; $('impGo').onclick = impRun;
 $('sBody').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { const id = b.dataset.id; closeAll(); openListing(id); } };
   $('btnAdd').onclick = () => { resetEdit();
     if (!user) { pendingAction = () => showSheet('add'); openAuth('login', 'Norėdami įkelti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
