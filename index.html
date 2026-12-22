@@ -106,6 +106,8 @@
       <div class="field"><label for="aCode">Detalės kodas (OEM)</label><input id="aCode" placeholder="neprivaloma"></div>
       <div class="field"><label for="aCond">Būklė</label><select id="aCond"><option>Nauja</option><option>Gera</option><option selected>Naudota</option><option>Dalims</option></select></div>
       <div class="field"><label for="aPrice">Kaina, €</label><input id="aPrice" type="number" min="1" step="0.01" required></div>
+    <div class="field"><label for="aShip">Siuntimo kaina, € (0 = nemokamas)</label><input id="aShip" type="number" min="0" max="500" step="0.01" placeholder="pvz. 6.00"></div>
+    <div class="field"><label for="aShipDays">Išsiunčiu per (darbo dienų)</label><input id="aShipDays" type="number" min="1" max="30" step="1" placeholder="pvz. 2"></div>
       <div class="field"><label for="aCityIn">Miestas</label><select id="aCityIn" required></select></div>
       <div class="field"><label for="aWho">Aš esu</label><select id="aWho"><option value="private">Privatus asmuo</option><option value="shop">Parduotuvė / laužynas</option></select></div>
       <div class="field"><label for="aPhone">Telefonas (rodomas tik prisijungusiems)</label><input id="aPhone" type="tel" placeholder="+370..." autocomplete="tel"></div>

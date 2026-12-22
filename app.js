@@ -176,7 +176,7 @@ function renderGrid(rows, count, reset) {
 // ---------- skelbimo puslapis ----------
 async function openListing(id) {
   const { data: l, error } = await sb.from('listings').select(
-    'id,title,description,price,condition,city,years,oem_code,status,seller_id,categories(name),models!model_id(name,brands(name,vehicle_type)),' +
+    'id,title,description,price,ship_price,ship_days,condition,city,years,oem_code,status,seller_id,categories(name),models!model_id(name,brands(name,vehicle_type)),' +
     'profiles!listings_seller_id_fkey(display_name,seller_type),listing_photos(path,sort),listing_fits(years,models(name,brands(name)))').eq('id', id).maybeSingle();
   if (error || !l) { toast('Skelbimas nerastas'); history.replaceState(null, '', location.pathname); return; }
   const photos = sortedPhotos(l);
@@ -190,7 +190,7 @@ async function openListing(id) {
     `<header><div><span class="badge b-${esc(l.condition)}">${esc(l.condition)}</span><h2 style="margin-top:6px">${esc(l.title)}</h2></div><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
     <div class="gal"><div class="main" id="gMain">${photos[0] ? `<img alt="" src="${esc(photoUrl(photos[0].path))}">` : ICON}</div>
     ${photos.length > 1 ? `<div class="ths">${photos.map((p, i) => `<button type="button" data-src="${esc(photoUrl(p.path))}" aria-label="Nuotrauka ${i + 1}" ${i === 0 ? 'aria-current="true"' : ''}><img alt="" src="${esc(photoUrl(p.path))}"></button>`).join('')}</div>` : ''}</div>
-    <div class="price" style="font-size:1.8rem;margin-top:12px">${eur(l.price)}</div>
+    <div class="price" style="font-size:1.8rem;margin-top:12px">${eur(l.price)}</div>${shipLine(l.ship_price, l.ship_days)}
     <dl class="dl"><dt>Kategorija</dt><dd>${esc(l.categories ? l.categories.name : '')}</dd><dt>Nuimta nuo</dt><dd>${esc(veh)}</dd>
     <dt>Detalės kodas</dt><dd class="code" style="font-size:.9rem">${esc(l.oem_code || 'nenurodytas')}</dd><dt>Miestas</dt><dd>${esc(l.city)}</dd>
     <dt>Pardavėjas</dt><dd>${esc(l.profiles ? l.profiles.display_name : '')} · ${who}</dd></dl>
@@ -358,7 +358,7 @@ async function submitListing(e) {
     const ins = await sb.from('listings').insert({
       seller_id: user.id, title: $('aTitleIn').value.trim(), description: $('aDesc').value.trim() || null,
       category_id: Number($('aCat').value), model_id: Number($('aModel').value), years: $('aYears').value.trim() || null,
-      oem_code: $('aCode').value.trim() || null, condition: $('aCond').value, price: Number($('aPrice').value), city
+      oem_code: $('aCode').value.trim() || null, condition: $('aCond').value, price: Number($('aPrice').value), ship_price: $('aShip').value === '' ? null : Number($('aShip').value), ship_days: $('aShipDays').value === '' ? null : Number($('aShipDays').value), city
     }).select('id').single();
     if (ins.error) throw ins.error;
     const id = ins.data.id;
@@ -631,18 +631,20 @@ function saveCart() {
   $('cartN').textContent = String(cart.length);
 }
 const inCart = (id) => cart.some((x) => x.id === id);
+function shipLine(p, d) { const days = d ? ' · išsiunčiama per ' + d + ' d. d.' : ''; if (p === null || p === undefined) return '<div class="fit">Siuntimas: kaina suderinama su pardavėju' + days + '</div>'; return '<div class="fit">Siuntimas: ' + (Number(p) === 0 ? 'nemokamas' : eur(Number(p))) + days + '</div>'; }
+function cartShip() { let sum = 0, unk = 0; for (const x of cart) { if (x.ship === null || x.ship === undefined) unk++; else sum += x.ship; } return { sum, unk }; }
 function addToCart(l) {
-  if (!inCart(l.id)) cart.push({ id: l.id, title: l.title, price: Number(l.price), seller: l.seller_id, desc: l.description || '', photo: (sortedPhotos(l)[0] || {}).path || '' });
+  if (!inCart(l.id)) cart.push({ id: l.id, title: l.title, price: Number(l.price), seller: l.seller_id, desc: l.description || '', ship: l.ship_price === null || l.ship_price === undefined ? null : Number(l.ship_price), days: l.ship_days || null, photo: (sortedPhotos(l)[0] || {}).path || '' });
   saveCart(); toast('Įdėta į krepšelį');
 }
 async function openCart() {
   $('cartBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('cart');
   if (cart.length) {
-    const { data, error } = await sb.from('listings').select('id,title,description,price,status,seller_id,listing_photos(path,sort)').in('id', cart.map((x) => x.id));
+    const { data, error } = await sb.from('listings').select('id,title,description,price,ship_price,ship_days,status,seller_id,listing_photos(path,sort)').in('id', cart.map((x) => x.id));
     if (!error && data) {
       const active = new Map(data.filter((d) => d.status === 'active').map((d) => [d.id, d]));
       const before = cart.length;
-      cart = cart.filter((x) => active.has(x.id)).map((x) => ({ id: x.id, title: active.get(x.id).title, price: Number(active.get(x.id).price), seller: active.get(x.id).seller_id, desc: active.get(x.id).description || '', photo: (sortedPhotos(active.get(x.id))[0] || {}).path || '' }));
+      cart = cart.filter((x) => active.has(x.id)).map((x) => ({ id: x.id, title: active.get(x.id).title, price: Number(active.get(x.id).price), seller: active.get(x.id).seller_id, desc: active.get(x.id).description || '', ship: active.get(x.id).ship_price === null ? null : Number(active.get(x.id).ship_price), days: active.get(x.id).ship_days || null, photo: (sortedPhotos(active.get(x.id))[0] || {}).path || '' }));
       saveCart();
       if (cart.length < before) toast('Kai kurios prekės nebeaktyvios ir pašalintos iš krepšelio');
     }
@@ -653,9 +655,9 @@ function renderCart() {
   if (!cart.length) { $('cartBody').innerHTML = '<p class="fit">Krepšelis tuščias. Skelbime spauskite „Į krepšelį“.</p>'; return; }
   const total = cart.reduce((s, x) => s + x.price, 0);
   $('cartBody').innerHTML = cart.map((x) => `<div class="citem"><button type="button" class="cph" data-open="${esc(x.id)}" aria-label="Atidaryti skelbimą">${x.photo ? `<img alt="" src="${esc(photoUrl(x.photo))}">` : ICON}</button>
-    <div class="cinfo"><strong>${esc(x.title)}</strong><span class="price">${eur(x.price)}</span>${x.desc ? `<p class="cdesc">${esc(x.desc)}</p>` : ''}
+    <div class="cinfo"><strong>${esc(x.title)}</strong><span class="price">${eur(x.price)}</span>${shipLine(x.ship, x.days)}${x.desc ? `<p class="cdesc">${esc(x.desc)}</p>` : ''}
     <div class="acts"><button class="btn" type="button" data-open="${esc(x.id)}">Atidaryti</button><button class="btn danger" type="button" data-rm="${esc(x.id)}">Pašalinti</button></div></div></div>`).join('')
-    + `<div class="osum"><strong>Iš viso: ${cart.length} prek.</strong><span class="price">${eur(total)}</span></div>
+    + `<div class="osum"><strong>Prekės (${cart.length})</strong><span>${eur(total)}</span></div><div class="osum"><strong>Siuntimas</strong><span>${eur(cartShip().sum)}${cartShip().unk ? ' + suderinama (' + cartShip().unk + ')' : ''}</span></div><div class="osum"><strong>Iš viso</strong><span class="price">${eur(total + cartShip().sum)}</span></div>
     <p class="fit">Kiekviena detalė užsakoma atskirai pardavėjui. Pristatymą ir apmokėjimą derinate su kiekvienu pardavėju.</p>
     <button class="btn primary" type="button" id="cartGo">Užsakyti viską</button>`;
 }
