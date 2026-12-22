@@ -384,8 +384,7 @@ async function startEdit(id) {
   if (error || !l) { toast('Nepavyko atidaryti skelbimo'); return; }
   const { data: pf } = await sb.from('profiles').select('seller_type').eq('id', user.id).maybeSingle();
   const { data: sc } = await sb.from('seller_contacts').select('phone').eq('user_id', user.id).maybeSingle();
-  editId = id;
-  showSheet('add');
+  editId = id; closeAll(); showSheet('add');
   $('aTitle').textContent = 'Redaguoti skelbimą';
   $('addGo').textContent = 'Išsaugoti';
   $('aPhotos').closest('.field').hidden = true;
