@@ -424,17 +424,17 @@ function saveCart() {
 }
 const inCart = (id) => cart.some((x) => x.id === id);
 function addToCart(l) {
-  if (!inCart(l.id)) cart.push({ id: l.id, title: l.title, price: Number(l.price), seller: l.seller_id });
+  if (!inCart(l.id)) cart.push({ id: l.id, title: l.title, price: Number(l.price), seller: l.seller_id, desc: l.description || '', photo: (sortedPhotos(l)[0] || {}).path || '' });
   saveCart(); toast('Įdėta į krepšelį');
 }
 async function openCart() {
   $('cartBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('cart');
   if (cart.length) {
-    const { data, error } = await sb.from('listings').select('id,title,price,status,seller_id').in('id', cart.map((x) => x.id));
+    const { data, error } = await sb.from('listings').select('id,title,description,price,status,seller_id,listing_photos(path,sort)').in('id', cart.map((x) => x.id));
     if (!error && data) {
       const active = new Map(data.filter((d) => d.status === 'active').map((d) => [d.id, d]));
       const before = cart.length;
-      cart = cart.filter((x) => active.has(x.id)).map((x) => ({ id: x.id, title: active.get(x.id).title, price: Number(active.get(x.id).price), seller: active.get(x.id).seller_id }));
+      cart = cart.filter((x) => active.has(x.id)).map((x) => ({ id: x.id, title: active.get(x.id).title, price: Number(active.get(x.id).price), seller: active.get(x.id).seller_id, desc: active.get(x.id).description || '', photo: (sortedPhotos(active.get(x.id))[0] || {}).path || '' }));
       saveCart();
       if (cart.length < before) toast('Kai kurios prekės nebeaktyvios ir pašalintos iš krepšelio');
     }
@@ -444,8 +444,9 @@ async function openCart() {
 function renderCart() {
   if (!cart.length) { $('cartBody').innerHTML = '<p class="fit">Krepšelis tuščias. Skelbime spauskite „Į krepšelį“.</p>'; return; }
   const total = cart.reduce((s, x) => s + x.price, 0);
-  $('cartBody').innerHTML = cart.map((x) => `<div class="ord"><div class="top2"><strong>${esc(x.title)}</strong><span class="price">${eur(x.price)}</span></div>
-    <div class="acts"><button class="btn" type="button" data-open="${esc(x.id)}">Atidaryti</button><button class="btn danger" type="button" data-rm="${esc(x.id)}">Pašalinti</button></div></div>`).join('')
+  $('cartBody').innerHTML = cart.map((x) => `<div class="citem"><button type="button" class="cph" data-open="${esc(x.id)}" aria-label="Atidaryti skelbimą">${x.photo ? `<img alt="" src="${esc(photoUrl(x.photo))}">` : ICON}</button>
+    <div class="cinfo"><strong>${esc(x.title)}</strong><span class="price">${eur(x.price)}</span>${x.desc ? `<p class="cdesc">${esc(x.desc)}</p>` : ''}
+    <div class="acts"><button class="btn" type="button" data-open="${esc(x.id)}">Atidaryti</button><button class="btn danger" type="button" data-rm="${esc(x.id)}">Pašalinti</button></div></div></div>`).join('')
     + `<div class="osum"><strong>Iš viso: ${cart.length} prek.</strong><span class="price">${eur(total)}</span></div>
     <p class="fit">Kiekviena detalė užsakoma atskirai pardavėjui. Pristatymą ir apmokėjimą derinate su kiekvienu pardavėju.</p>
     <button class="btn primary" type="button" id="cartGo">Užsakyti viską</button>`;
