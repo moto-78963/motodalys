@@ -48,7 +48,7 @@ const ICON = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-
 
 function showSheet(id) { $(id).hidden = false; }
 function closeAll() {
-  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart', 'offer', 'favs', 'chat'].forEach((i) => { $(i).hidden = true; });
+  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart', 'offer', 'favs', 'chat', 'admin'].forEach((i) => { $(i).hidden = true; });
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -296,10 +296,43 @@ async function submitAuth(e) {
     setMsg('authMsg', authError(err), 'err');
   } finally { $('authGo').disabled = false; }
 }
+let adUsers = [];
+async function openAdmin() {
+  $('adBody').innerHTML = '<p class="fit">Kraunama...</p>';
+  showSheet('admin');
+  const { data, error } = await sb.rpc('admin_list_users');
+  if (error) { $('adBody').innerHTML = '<p class="fit">Nepavyko įkelti.</p>'; return; }
+  adUsers = data;
+  renderAdmin();
+}
+function renderAdmin() {
+  const q = $('adQ').value.trim().toLowerCase();
+  const rows = adUsers.filter((u) => !q || [u.email, u.display_name, u.phone, u.city].some((v) => (v || '').toLowerCase().includes(q)));
+  const head = '<p class="fit">Iš viso klientų: ' + adUsers.length + ' · užblokuota: ' + adUsers.filter((u) => u.blocked).length + '</p>';
+  $('adBody').innerHTML = head + (rows.map((u) => `<div class="mine"><div><strong>${esc(u.display_name || '(be vardo)')}</strong>${u.blocked ? ' <span class="badge">Užblokuotas</span>' : ''}${u.is_admin ? ' <span class="badge">Administratorius</span>' : ''}<div class="fit">${esc(u.email)}${u.phone ? ' · ' + esc(u.phone) : ''}</div><div class="fit">${esc(u.city || '-')} · ${u.seller_type === 'shop' ? 'Parduotuvė / laužynas' : 'Privatus'} · skelbimų: ${u.listings} · užsakymų: ${u.orders} · nuo ${esc((u.created_at || '').slice(0, 10))}</div></div><div class="acts">${u.is_admin ? '' : `<button class="btn ${u.blocked ? '' : 'danger'}" type="button" data-blk="${u.id}" data-to="${u.blocked ? '0' : '1'}">${u.blocked ? 'Atblokuoti' : 'Blokuoti'}</button>`}</div></div>`).join('') || '<p class="fit">Nieko nerasta.</p>');
+}
+async function adminClick(e) {
+  const b = e.target.closest('button[data-blk]');
+  if (!b) return;
+  if (b.dataset.to === '1' && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Spauskite dar kartą, kad užblokuotumėte'; return; }
+  b.disabled = true;
+  const { error } = await sb.rpc('admin_set_blocked', { p_user: b.dataset.blk, p_blocked: b.dataset.to === '1' });
+  if (error) { toast('Nepavyko pakeisti'); b.disabled = false; return; }
+  toast(b.dataset.to === '1' ? 'Klientas užblokuotas, jo skelbimai paslėpti' : 'Klientas atblokuotas');
+  openAdmin();
+  runSearch(true);
+}
+async function checkRole() {
+  if (!user) { $('btnAdmin').hidden = true; return; }
+  const r = await sb.rpc('is_admin');
+  $('btnAdmin').hidden = !(r.data === true);
+  const p = await sb.from('profiles').select('blocked').eq('id', user.id).maybeSingle();
+  if (p.data && p.data.blocked) { toast('Jūsų paskyra užblokuota. Susisiekite: info@usedmotoparts.eu'); await sb.auth.signOut(); }
+}
 function setUser(u) {
   user = u;
   $('btnAuth').hidden = !!u; $('btnOut').hidden = !u; $('btnMine').hidden = !u; $('btnOrders').hidden = !u; $('btnFav').hidden = !u; $('btnChat').hidden = !u;
-  setTimeout(() => { loadFavs().then(paintHearts); refreshBadges(); }, 0);
+  setTimeout(() => { loadFavs().then(paintHearts); refreshBadges(); checkRole(); }, 0);
 }
 
 // ---------- naujas skelbimas ----------
@@ -887,6 +920,7 @@ async function start() {
     const c = e.target.closest('.card'); if (c) location.hash = '#listing/' + c.dataset.id;
   };
   renderTiles(); $('tilesWrap').onclick = tilesClick;
+  $('btnAdmin').onclick = openAdmin; $('adBody').onclick = adminClick; $('adQ').oninput = renderAdmin;
   $('btnAdd').onclick = () => { resetEdit();
     if (!user) { pendingAction = () => showSheet('add'); openAuth('login', 'Norėdami įkelti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
     showSheet('add');

@@ -21,6 +21,7 @@
       <button class="btn" id="btnChat" type="button" hidden>Žinutės<span class="dot" id="chatN" hidden>0</span></button>
       <button class="btn" id="btnOrders" type="button" hidden>Užsakymai<span class="dot" id="ordN" hidden>0</span></button>
       <button class="btn" id="btnMine" type="button" hidden>Mano skelbimai</button>
+      <button class="btn" id="btnAdmin" type="button" hidden>Klientai</button>
       <button class="btn" id="btnAuth" type="button">Prisijungti</button>
       <button class="btn" id="btnOut" type="button" hidden>Atsijungti</button>
       <button class="btn primary" id="btnAdd" type="button">+ Įkelti skelbimą</button>
@@ -185,6 +186,14 @@
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mTitle">
     <header><h2 id="mTitle">Mano skelbimai</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
     <div id="mBody"></div>
+  </div>
+</div>
+
+<div class="sheet" id="admin" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="adTitle">
+    <header><h2 id="adTitle">Klientai</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div class="field"><input id="adQ" type="search" placeholder="Ieškoti pagal vardą, el. paštą, telefoną ar miestą" aria-label="Ieškoti klientų"></div>
+    <div id="adBody"></div>
   </div>
 </div>
 
