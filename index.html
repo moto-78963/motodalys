@@ -16,6 +16,7 @@
       Motodalys
     </a>
     <nav class="nav">
+      <button class="btn" id="btnCart" type="button">Krepšelis (<span id="cartN">0</span>)</button>
       <button class="btn" id="btnOrders" type="button" hidden>Užsakymai</button>
       <button class="btn" id="btnMine" type="button" hidden>Mano skelbimai</button>
       <button class="btn" id="btnAuth" type="button">Prisijungti</button>
@@ -116,6 +117,13 @@
       <div class="msg" id="oMsg" role="status"></div>
       <button class="btn primary" type="submit" id="oGo">Pateikti užsakymą</button>
     </form>
+  </div>
+</div>
+
+<div class="sheet" id="cart" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+    <header><h2 id="cartTitle">Krepšelis</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div id="cartBody"></div>
   </div>
 </div>
 

@@ -48,7 +48,7 @@ const ICON = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-
 
 function showSheet(id) { $(id).hidden = false; }
 function closeAll() {
-  ['detail', 'auth', 'add', 'mine', 'order', 'orders'].forEach((i) => { $(i).hidden = true; });
+  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart'].forEach((i) => { $(i).hidden = true; });
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -185,10 +185,17 @@ async function openListing(id) {
     <dt>Pardavėjas</dt><dd>${esc(l.profiles ? l.profiles.display_name : '')} · ${who}</dd></dl>
     ${l.description ? `<p style="margin:0 0 12px;white-space:pre-wrap">${esc(l.description)}</p>` : ''}
     ${fits.length ? `<h3 style="font-size:1rem">Tinka šiems modeliams</h3><div class="fits">${fits.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
-    <div class="contact">${canBuy ? '<button class="btn primary" type="button" id="buyBtn">Pirkti</button>' : ''}<button class="btn${canBuy ? '' : ' primary'}" type="button" id="showPhone">Rodyti telefoną</button><span id="phone" class="code" style="font-size:1rem"></span></div>
+    <div class="contact">${canBuy ? '<button class="btn primary" type="button" id="buyBtn">Pirkti</button><button class="btn" type="button" id="cartBtn">Į krepšelį</button>' : ''}<button class="btn${canBuy ? '' : ' primary'}" type="button" id="showPhone">Rodyti telefoną</button><span id="phone" class="code" style="font-size:1rem"></span></div>
     <p class="fit" style="margin:10px 0 0">Prieš pirkdami pasitikslinkite detalės būklę ir suderinamumą su pardavėju.</p>`;
   showSheet('detail');
-  if (canBuy) $('buyBtn').onclick = () => startOrder(l);
+  if (canBuy) {
+    $('buyBtn').onclick = () => startOrder(l);
+    $('cartBtn').textContent = inCart(l.id) ? 'Krepšelyje ✓' : 'Į krepšelį';
+    $('cartBtn').onclick = () => {
+      if (inCart(l.id)) { $('detail').hidden = true; openCart(); return; }
+      addToCart(l); $('cartBtn').textContent = 'Krepšelyje ✓';
+    };
+  }
   $('dBody').querySelectorAll('.ths button').forEach((b) => b.onclick = () => {
     $('gMain').innerHTML = `<img alt="" src="${esc(b.dataset.src)}">`;
     $('dBody').querySelectorAll('.ths button').forEach((x) => x.removeAttribute('aria-current'));
@@ -404,6 +411,58 @@ async function mineClick(e) {
   }
 }
 
+// ---------- krepšelis ----------
+const CART_KEY = 'motodalys_cart';
+let cart = [];
+let orderItems = null;
+function loadCart() {
+  try { cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]').filter((x) => x && x.id); } catch (e) { cart = []; }
+}
+function saveCart() {
+  try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) { /* neprivaloma */ }
+  $('cartN').textContent = String(cart.length);
+}
+const inCart = (id) => cart.some((x) => x.id === id);
+function addToCart(l) {
+  if (!inCart(l.id)) cart.push({ id: l.id, title: l.title, price: Number(l.price), seller: l.seller_id });
+  saveCart(); toast('Įdėta į krepšelį');
+}
+async function openCart() {
+  $('cartBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('cart');
+  if (cart.length) {
+    const { data, error } = await sb.from('listings').select('id,title,price,status,seller_id').in('id', cart.map((x) => x.id));
+    if (!error && data) {
+      const active = new Map(data.filter((d) => d.status === 'active').map((d) => [d.id, d]));
+      const before = cart.length;
+      cart = cart.filter((x) => active.has(x.id)).map((x) => ({ id: x.id, title: active.get(x.id).title, price: Number(active.get(x.id).price), seller: active.get(x.id).seller_id }));
+      saveCart();
+      if (cart.length < before) toast('Kai kurios prekės nebeaktyvios ir pašalintos iš krepšelio');
+    }
+  }
+  renderCart();
+}
+function renderCart() {
+  if (!cart.length) { $('cartBody').innerHTML = '<p class="fit">Krepšelis tuščias. Skelbime spauskite „Į krepšelį“.</p>'; return; }
+  const total = cart.reduce((s, x) => s + x.price, 0);
+  $('cartBody').innerHTML = cart.map((x) => `<div class="ord"><div class="top2"><strong>${esc(x.title)}</strong><span class="price">${eur(x.price)}</span></div>
+    <div class="acts"><button class="btn" type="button" data-open="${esc(x.id)}">Atidaryti</button><button class="btn danger" type="button" data-rm="${esc(x.id)}">Pašalinti</button></div></div>`).join('')
+    + `<div class="osum"><strong>Iš viso: ${cart.length} prek.</strong><span class="price">${eur(total)}</span></div>
+    <p class="fit">Kiekviena detalė užsakoma atskirai pardavėjui. Pristatymą ir apmokėjimą derinate su kiekvienu pardavėju.</p>
+    <button class="btn primary" type="button" id="cartGo">Užsakyti viską</button>`;
+}
+function cartClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rm) { cart = cart.filter((x) => x.id !== b.dataset.rm); saveCart(); renderCart(); return; }
+  if (b.dataset.open) { closeAll(); location.hash = '#listing/' + b.dataset.open; return; }
+  if (b.id === 'cartGo') checkoutCart();
+}
+function checkoutCart() {
+  if (!user) { pendingAction = () => openCart(); closeAll(); openAuth('login', 'Norėdami užsakyti, prisijunkite arba užsiregistruokite.'); return; }
+  const items = cart.filter((x) => x.seller !== user.id);
+  if (!items.length) { toast('Savo skelbimų pirkti negalima'); return; }
+  startOrder(null, items);
+}
+
 // ---------- užsakymai ----------
 const SHIP_LBL = { locker: 'Paštomatas', courier: 'Kurjeris į namus', pickup: 'Atsiėmimas pas pardavėją' };
 const PAY_LBL = { transfer: 'Banko pavedimu', cash: 'Grynais atsiimant', agree: 'Susitarus su pardavėju' };
@@ -427,14 +486,16 @@ function syncShip() {
   $('oToLbl').textContent = v === 'courier' ? 'Pristatymo adresas' : 'Paštomatas (tinklas ir pavadinimas)';
   $('oTo').placeholder = v === 'courier' ? 'Gatvė, namo nr., miestas, pašto kodas' : 'pvz. Omniva, Plungė, Maxima';
 }
-async function startOrder(l) {
+async function startOrder(l, items) {
   if (!user) { pendingAction = () => openListing(l.id); closeAll(); openAuth('login', 'Norėdami pirkti, prisijunkite arba užsiregistruokite.'); return; }
-  orderListing = l;
-  $('oSum').innerHTML = `<strong>${esc(l.title)}</strong><span class="price">${eur(l.price)}</span>`;
+  orderListing = l; orderItems = items || null;
+  $('oSum').innerHTML = items
+    ? `<strong>${items.length} prek. iš krepšelio</strong><span class="price">${eur(items.reduce((s, x) => s + x.price, 0))}</span>`
+    : `<strong>${esc(l.title)}</strong><span class="price">${eur(l.price)}</span>`;
   $('oName').value = (user.user_metadata && user.user_metadata.display_name) || '';
   $('oTo').value = ''; $('oNote').value = ''; setMsg('oMsg', '');
   syncShip();
-  $('detail').hidden = true;
+  $('detail').hidden = true; $('cart').hidden = true;
   showSheet('order');
   try {
     const { data } = await sb.from('seller_contacts').select('phone').eq('user_id', user.id).maybeSingle();
@@ -444,11 +505,24 @@ async function startOrder(l) {
 async function submitOrder(e) {
   e.preventDefault();
   $('oGo').disabled = true; setMsg('oMsg', '');
+  const f = { p_name: $('oName').value, p_phone: $('oPhone').value, p_shipping: $('oShip').value, p_ship_to: $('oTo').value, p_payment: $('oPay').value, p_note: $('oNote').value };
   try {
-    const { error } = await sb.rpc('place_order', {
-      p_listing: orderListing.id, p_name: $('oName').value, p_phone: $('oPhone').value,
-      p_shipping: $('oShip').value, p_ship_to: $('oTo').value, p_payment: $('oPay').value, p_note: $('oNote').value });
+    if (orderItems) {
+      let ok = 0, fail = 0;
+      for (const it of orderItems) {
+        const { error } = await sb.rpc('place_order', { p_listing: it.id, ...f });
+        if (error) { fail++; if (/listing_unavailable|duplicate_order/.test(error.message)) cart = cart.filter((x) => x.id !== it.id); }
+        else { ok++; cart = cart.filter((x) => x.id !== it.id); }
+      }
+      saveCart();
+      if (!ok) { setMsg('oMsg', 'Nepavyko pateikti užsakymų. Prekės gali būti nebeaktyvios arba jau užsakytos.', 'err'); return; }
+      closeAll(); toast(fail ? `Pateikta užsakymų: ${ok}, nepavyko: ${fail}` : `Pateikta užsakymų: ${ok}`);
+      openOrders('buy');
+      return;
+    }
+    const { error } = await sb.rpc('place_order', { p_listing: orderListing.id, ...f });
     if (error) throw error;
+    cart = cart.filter((x) => x.id !== orderListing.id); saveCart();
     closeAll(); toast('Užsakymas pateiktas. Pardavėjas susisieks su jumis.');
     openOrders('buy');
   } catch (err) { setMsg('oMsg', orderError(err), 'err'); }
@@ -542,6 +616,9 @@ async function start() {
   $('btnOut').onclick = async () => { await sb.auth.signOut(); closeAll(); toast('Atsijungta'); };
   $('btnMine').onclick = openMine;
   $('btnOrders').onclick = () => openOrders();
+  loadCart(); saveCart();
+  $('btnCart').onclick = openCart;
+  $('cartBody').onclick = cartClick;
   $('orderForm').onsubmit = submitOrder;
   $('oShip').onchange = syncShip;
   $('ordBody').onclick = ordersClick;
