@@ -431,7 +431,7 @@ function monoBadge(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.ch
 function renderTiles(all) {
   const PREF = { Motociklas: 0, Motoroleris: 1 }; const bs = brands.slice().sort((a, b) => a.name.localeCompare(b.name, 'lt') || (PREF[a.vehicle_type] ?? 9) - (PREF[b.vehicle_type] ?? 9)).filter((b, i, arr) => i === 0 || arr[i - 1].name !== b.name);
   const dup = new Set(bs.filter((b, i) => bs.some((o, k) => k !== i && o.name === b.name)).map((b) => b.name));
-  const MAIN = ['Honda', 'BMW', 'Yamaha', 'Suzuki']; const shown = all ? bs : bs.filter((b) => MAIN.includes(b.name) && (b.vehicle_type === 'Motociklas' || b.vehicle_type === 'Motoroleris'));
+  const MAIN = ['Honda', 'BMW', 'Yamaha', 'Suzuki', 'Kawasaki', 'Harley-Davidson']; const shown = all ? bs : bs.filter((b) => MAIN.includes(b.name) && (b.vehicle_type === 'Motociklas' || b.vehicle_type === 'Motoroleris'));
   $('brandTiles').innerHTML = shown.map((b) => `<button type="button" class="tile" data-brand="${b.id}" data-type="${esc(b.vehicle_type)}">${esc(b.name)}</button>`).join('')
     + (!all ? '<button type="button" class="tile more" data-allbrands>Visos markės</button>' : '');
   $('catTiles').innerHTML = cats.map((c) => `<button type="button" class="tile" data-cat="${c.id}">${esc(c.name)}</button>`).join('');
