@@ -183,3 +183,6 @@ footer{color:var(--muted);font-size:.85rem;padding-block:20px 32px;border-top:1p
 .pmeter .ok{color:#1b7a43}
 .pmeter .no{color:#6b7280}
 .pmeter .lvl{margin-top:4px}
+.mine.adm{display:block}
+.mine.adm .fit{margin-top:2px;overflow-wrap:anywhere}
+.mine.adm .acts{margin-top:10px}
