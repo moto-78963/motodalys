@@ -209,20 +209,30 @@ function openAuth(mode, note) {
   setAuthMode(mode || 'login');
   setMsg('authMsg', note || '', note ? 'ok' : '');
   showSheet('auth');
-  $('uEmail').focus();
+  (authMode === 'newpass' ? $('uPass') : $('uEmail')).focus();
 }
 function setAuthMode(mode) {
   authMode = mode;
-  $('tabLogin').setAttribute('aria-pressed', String(mode === 'login'));
-  $('tabSignup').setAttribute('aria-pressed', String(mode === 'signup'));
-  $('nameRow').hidden = mode !== 'signup';
-  $('consentRow').hidden = mode !== 'signup';
-  $('authTitle').textContent = mode === 'login' ? 'Prisijungimas' : 'Registracija';
-  $('authGo').textContent = mode === 'login' ? 'Prisijungti' : 'Registruotis';
-  $('uPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  const lg = mode === 'login', su = mode === 'signup', fg = mode === 'forgot', np = mode === 'newpass';
+  $('tabLogin').setAttribute('aria-pressed', String(lg || fg));
+  $('tabSignup').setAttribute('aria-pressed', String(su));
+  $('authTabs').hidden = np;
+  $('nameRow').hidden = !su;
+  $('consentRow').hidden = !su;
+  $('emailRow').hidden = np;
+  $('passRow').hidden = fg;
+  $('forgotRow').hidden = !lg;
+  $('uEmail').required = !np;
+  $('uPass').required = !fg;
+  $('uPassLbl').textContent = np ? 'Naujas slaptažodis' : 'Slaptažodis';
+  $('authTitle').textContent = lg ? 'Prisijungimas' : su ? 'Registracija' : fg ? 'Slaptažodžio atkūrimas' : 'Naujas slaptažodis';
+  $('authGo').textContent = lg ? 'Prisijungti' : su ? 'Registruotis' : fg ? 'Siųsti atkūrimo nuorodą' : 'Išsaugoti slaptažodį';
+  $('uPass').autocomplete = lg ? 'current-password' : 'new-password';
 }
 function authError(e) {
   const m = (e && e.message) || '';
+  if (/only request this after/i.test(m)) return 'Per dažnai. Palaukite minutę ir bandykite dar kartą.';
+  if (/different from the old/i.test(m)) return 'Naujas slaptažodis turi skirtis nuo senojo.';
   if (/invalid login/i.test(m)) return 'Neteisingas el. paštas arba slaptažodis.';
   if (/already registered/i.test(m)) return 'Šis el. paštas jau užregistruotas. Pabandykite prisijungti.';
   if (/email not confirmed/i.test(m)) return 'Patvirtinkite el. paštą per laišką, kurį gavote.';
@@ -236,6 +246,18 @@ async function submitAuth(e) {
   if (authMode === 'signup' && !$('uAgree').checked) { setMsg('authMsg', 'Pažymėkite, kad sutinkate su taisyklėmis ir privatumo politika.', 'err'); return; }
   $('authGo').disabled = true; setMsg('authMsg', '');
   try {
+    if (authMode === 'forgot') {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' });
+      if (error) throw error;
+      setMsg('authMsg', 'Jei šis el. paštas užregistruotas, išsiuntėme slaptažodžio atkūrimo nuorodą. Patikrinkite pašto dėžutę ir šlamšto aplanką.', 'ok');
+      return;
+    }
+    if (authMode === 'newpass') {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) throw error;
+      closeAll(); toast('Slaptažodis pakeistas');
+      return;
+    }
     if (authMode === 'login') {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
@@ -495,7 +517,10 @@ function route() {
 // ---------- paleidimas ----------
 async function start() {
   sb = window.supabase.createClient(CFG.SUPABASE_URL.trim(), CFG.SUPABASE_ANON_KEY.trim());
-  sb.auth.onAuthStateChange((_ev, session) => setUser(session ? session.user : null));
+  sb.auth.onAuthStateChange((ev, session) => {
+    setUser(session ? session.user : null);
+    if (ev === 'PASSWORD_RECOVERY') { closeAll(); openAuth('newpass', 'Įveskite naują slaptažodį.'); }
+  });
   try {
     await loadCatalog();
   } catch (err) {
@@ -524,6 +549,7 @@ async function start() {
   $('tabBuy').onclick = () => openOrders('buy');
   $('mBody').onclick = mineClick;
   $('tabLogin').onclick = () => setAuthMode('login');
+  $('forgot').onclick = () => { setAuthMode('forgot'); setMsg('authMsg', ''); $('uEmail').focus(); };
   $('tabSignup').onclick = () => setAuthMode('signup');
   $('authForm').onsubmit = submitAuth;
   document.addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target.classList.contains('sheet')) closeAll(); });

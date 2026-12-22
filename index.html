@@ -61,11 +61,12 @@
 <div class="sheet" id="auth" hidden>
   <div class="panel narrow" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <header><h2 id="authTitle">Prisijungimas</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
-    <div class="tabs"><button type="button" class="chip" id="tabLogin" aria-pressed="true">Prisijungti</button><button type="button" class="chip" id="tabSignup" aria-pressed="false">Registruotis</button></div>
+    <div class="tabs" id="authTabs"><button type="button" class="chip" id="tabLogin" aria-pressed="true">Prisijungti</button><button type="button" class="chip" id="tabSignup" aria-pressed="false">Registruotis</button></div>
     <form class="form1" id="authForm">
       <div class="field" id="nameRow" hidden><label for="uName">Vardas arba parduotuvės pavadinimas</label><input id="uName" autocomplete="name"></div>
-      <div class="field"><label for="uEmail">El. paštas</label><input id="uEmail" type="email" required autocomplete="email"></div>
-      <div class="field"><label for="uPass">Slaptažodis</label><input id="uPass" type="password" minlength="6" required autocomplete="current-password"></div>
+      <div class="field" id="emailRow"><label for="uEmail">El. paštas</label><input id="uEmail" type="email" required autocomplete="email"></div>
+      <div class="field" id="passRow"><label for="uPass" id="uPassLbl">Slaptažodis</label><input id="uPass" type="password" minlength="6" required autocomplete="current-password"></div>
+      <div class="field" id="forgotRow"><button type="button" class="linkbtn" id="forgot">Pamiršau slaptažodį</button></div>
       <div class="field consent" id="consentRow" hidden><label class="check"><input id="uAgree" type="checkbox"> <span>Esu bent 18 metų ir sutinku su <a href="taisykles.html" target="_blank" rel="noopener">naudojimo taisyklėmis</a> bei susipažinau su <a href="privatumas.html" target="_blank" rel="noopener">privatumo politika</a>.</span></label></div>
       <div class="msg" id="authMsg" role="status"></div>
       <button class="btn primary" type="submit" id="authGo">Prisijungti</button>

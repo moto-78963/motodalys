@@ -141,3 +141,4 @@ footer{color:var(--muted);font-size:.85rem;padding-block:20px 32px;border-top:1p
 .st-confirmed,.st-shipped{background:var(--accent-soft);color:var(--accent)}
 .st-completed{background:var(--good-soft);color:var(--good)}
 .st-cancelled{background:var(--bad-soft);color:var(--bad)}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font-size:.85rem;align-self:flex-start}
