@@ -345,6 +345,41 @@ async function shrink(file, max = 1600) {
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
 }
+let editId = null;
+async function startEdit(id) {
+  const { data: l, error } = await sb.from('listings').select('id,title,description,category_id,model_id,years,oem_code,condition,price,ship_price,ship_days,city,models!model_id(brand_id,brands(vehicle_type))').eq('id', id).eq('seller_id', user.id).maybeSingle();
+  if (error || !l) { toast('Nepavyko atidaryti skelbimo'); return; }
+  const { data: pf } = await sb.from('profiles').select('seller_type').eq('id', user.id).maybeSingle();
+  const { data: sc } = await sb.from('seller_contacts').select('phone').eq('user_id', user.id).maybeSingle();
+  editId = id;
+  showSheet('add');
+  $('aTitle').textContent = 'Redaguoti skelbimą';
+  $('addGo').textContent = 'Išsaugoti';
+  $('aPhotos').closest('.field').hidden = true;
+  const setv = (el, v) => { $(el).value = v; if ($(el).onchange) $(el).onchange(); };
+  setv('aType', l.models.brands.vehicle_type);
+  setv('aBrand', String(l.models.brand_id));
+  $('aModel').value = String(l.model_id);
+  $('aCat').value = String(l.category_id);
+  $('aTitleIn').value = l.title || '';
+  $('aDesc').value = l.description || '';
+  $('aYears').value = l.years || '';
+  $('aCode').value = l.oem_code || '';
+  $('aCond').value = l.condition;
+  $('aPrice').value = l.price;
+  $('aShip').value = l.ship_price === null ? '' : l.ship_price;
+  $('aShipDays').value = l.ship_days === null ? '' : l.ship_days;
+  $('aCityIn').value = l.city || '';
+  if (pf && pf.seller_type) $('aWho').value = pf.seller_type;
+  $('aPhone').value = (sc && sc.phone) || '';
+  setMsg('addMsg', '');
+}
+function resetEdit() {
+  editId = null;
+  $('aTitle').textContent = 'Naujas skelbimas';
+  $('addGo').textContent = 'Paskelbti';
+  $('aPhotos').closest('.field').hidden = false;
+}
 async function submitListing(e) {
   e.preventDefault();
   if (!user) { pendingAction = () => showSheet('add'); closeAll(); openAuth('login', 'Norėdami įkelti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
@@ -355,6 +390,7 @@ async function submitListing(e) {
     if (r.error) throw r.error;
     if (phone) { r = await sb.from('seller_contacts').upsert({ user_id: user.id, phone }); if (r.error) throw r.error; }
 
+    if (editId) { const up = await sb.from('listings').update({ title: $('aTitleIn').value.trim(), description: $('aDesc').value.trim() || null, category_id: Number($('aCat').value), model_id: Number($('aModel').value), years: $('aYears').value.trim() || null, oem_code: $('aCode').value.trim() || null, condition: $('aCond').value, price: Number($('aPrice').value), ship_price: $('aShip').value === '' ? null : Number($('aShip').value), ship_days: $('aShipDays').value === '' ? null : Number($('aShipDays').value), city }).eq('id', editId).eq('seller_id', user.id); if (up.error) throw up.error; $('addForm').reset(); resetEdit(); closeAll(); toast('Skelbimas atnaujintas'); runSearch(true); openMine(); return; }
     const ins = await sb.from('listings').insert({
       seller_id: user.id, title: $('aTitleIn').value.trim(), description: $('aDesc').value.trim() || null,
       category_id: Number($('aCat').value), model_id: Number($('aModel').value), years: $('aYears').value.trim() || null,
@@ -404,14 +440,12 @@ async function openMine() {
     const ph = sortedPhotos(l)[0];
     return `<div class="mine"><div class="ph">${ph ? `<img alt="" src="${esc(photoUrl(ph.path))}">` : ICON}</div>
       <div><strong>${esc(l.title)}</strong><div class="fit">${eur(l.price)} · ${label[l.status] || l.status}</div></div>
-      <div class="acts">
-        <button class="btn" type="button" data-open="${l.id}">Atidaryti</button>
+      <div class="acts"> <button class="btn" type="button" data-open="${l.id}">Atidaryti</button> <button class="btn" type="button" data-edit="${l.id}">Redaguoti</button>
         ${l.status === 'active' ? `<button class="btn" type="button" data-st="sold" data-id="${l.id}">Pažymėti parduota</button><button class="btn" type="button" data-st="hidden" data-id="${l.id}">Paslėpti</button>` : `<button class="btn" type="button" data-st="active" data-id="${l.id}">Vėl rodyti</button>`}
         <button class="btn danger" type="button" data-del="${l.id}">Ištrinti</button></div></div>`;
   }).join('');
 }
-async function mineClick(e) {
-  const b = e.target.closest('button'); if (!b) return;
+async function mineClick(e) { const b = e.target.closest('button'); if (!b) return; if (b.dataset.edit) { startEdit(b.dataset.edit); return; }
   if (b.dataset.open) { closeAll(); location.hash = '#listing/' + b.dataset.open; return; }
   if (b.dataset.st) {
     const { error } = await sb.from('listings').update({ status: b.dataset.st }).eq('id', b.dataset.id);
@@ -853,7 +887,7 @@ async function start() {
     const c = e.target.closest('.card'); if (c) location.hash = '#listing/' + c.dataset.id;
   };
   renderTiles(); $('tilesWrap').onclick = tilesClick;
-  $('btnAdd').onclick = () => {
+  $('btnAdd').onclick = () => { resetEdit();
     if (!user) { pendingAction = () => showSheet('add'); openAuth('login', 'Norėdami įkelti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
     showSheet('add');
   };
