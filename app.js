@@ -397,10 +397,11 @@ function initAddForm() {
     extraFits = extraFits.filter((x) => x !== Number(b.dataset.rm)); renderExtra();
   };
   $('aPhotos').onchange = (e) => {
-    photoFiles = [...e.target.files].slice(0, MAX_PHOTOS);
+    const room = Math.max(0, MAX_PHOTOS - (editId ? editPhotos.length : 0));
+    photoFiles = [...e.target.files].slice(0, room);
     $('thumbs').innerHTML = '';
     photoFiles.forEach((f) => { const i = document.createElement('img'); i.alt = ''; i.src = URL.createObjectURL(f); $('thumbs').appendChild(i); });
-    if (e.target.files.length > MAX_PHOTOS) toast(`Įkelsime tik pirmas ${MAX_PHOTOS} nuotraukas`);
+    if (e.target.files.length > room) toast(`Įkelsime tik pirmas ${room} nuotraukas`);
   };
   $('addForm').onsubmit = submitListing;
 }
@@ -419,6 +420,44 @@ async function shrink(file, max = 1600) {
   return await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
 }
 let editId = null;
+let editPhotos = [];
+let delPhotos = [];
+function renderEditPhotos() {
+  let box = $('ePhotos');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'ePhotos'; box.className = 'ephotos';
+    $('thumbs').parentNode.insertBefore(box, $('thumbs'));
+    box.onclick = (e) => {
+      const b = e.target.closest('button[data-delph]'); if (!b) return;
+      const p = editPhotos.find((x) => x.path === b.dataset.delph); if (!p) return;
+      editPhotos = editPhotos.filter((x) => x !== p); delPhotos.push(p); renderEditPhotos();
+    };
+  }
+  box.innerHTML = editId ? editPhotos.map((p) => `<span class="eph"><img alt="" src="${esc(photoUrl(p.path))}"><button type="button" data-delph="${esc(p.path)}" aria-label="Pašalinti nuotrauką">×</button></span>`).join('') : '';
+}
+async function saveEditPhotos(id) {
+  let failed = 0;
+  if (delPhotos.length) {
+    setMsg('addMsg', 'Šalinamos nuotraukos...');
+    const paths = delPhotos.map((p) => p.path);
+    const r = await sb.from('listing_photos').delete().eq('listing_id', id).in('path', paths);
+    if (r.error) { console.error(r.error); failed += paths.length; } else { await sb.storage.from(BUCKET).remove(paths); }
+  }
+  let sort = editPhotos.reduce((m, p) => Math.max(m, p.sort || 0), -1) + 1;
+  for (let i = 0; i < photoFiles.length; i++) {
+    setMsg('addMsg', `Keliamos nuotraukos ${i + 1}/${photoFiles.length}...`);
+    try {
+      const blob = await shrink(photoFiles[i]);
+      const path = `${user.id}/${id}/${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const pr = await sb.from('listing_photos').insert({ listing_id: id, path, sort: sort++ });
+      if (pr.error) throw pr.error;
+    } catch (err) { console.error(err); failed++; }
+  }
+  photoFiles = []; $('thumbs').innerHTML = ''; $('aPhotos').value = ''; editPhotos = []; delPhotos = [];
+  return failed;
+}
 async function startEdit(id) {
   const { data: l, error } = await sb.from('listings').select('id,title,description,category_id,model_id,years,oem_code,condition,price,ship_price,ship_days,city,models!model_id(brand_id,brands(vehicle_type))').eq('id', id).eq('seller_id', user.id).maybeSingle();
   if (error || !l) { toast('Nepavyko atidaryti skelbimo'); return; }
@@ -427,7 +466,9 @@ async function startEdit(id) {
   editId = id; closeAll(); showSheet('add');
   $('aTitle').textContent = 'Redaguoti skelbimą';
   $('addGo').textContent = 'Išsaugoti';
-  $('aPhotos').closest('.field').hidden = true;
+  $('aPhotos').closest('.field').hidden = false; photoFiles = []; $('thumbs').innerHTML = ''; $('aPhotos').value = '';
+  const { data: eph } = await sb.from('listing_photos').select('path,sort').eq('listing_id', id).order('sort');
+  editPhotos = eph || []; delPhotos = []; renderEditPhotos();
   const setv = (el, v) => { $(el).value = v; if ($(el).onchange) $(el).onchange(); };
   setv('aType', l.models.brands.vehicle_type);
   setv('aBrand', String(l.models.brand_id));
@@ -451,6 +492,7 @@ function resetEdit() {
   $('aTitle').textContent = 'Naujas skelbimas';
   $('addGo').textContent = 'Paskelbti';
   $('aPhotos').closest('.field').hidden = false;
+  editPhotos = []; delPhotos = []; if ($('ePhotos')) $('ePhotos').innerHTML = '';
 }
 async function submitListing(e) {
   e.preventDefault();
@@ -462,7 +504,7 @@ async function submitListing(e) {
     if (r.error) throw r.error;
     if (phone) { r = await sb.from('seller_contacts').upsert({ user_id: user.id, phone }); if (r.error) throw r.error; }
 
-    if (editId) { const up = await sb.from('listings').update({ title: $('aTitleIn').value.trim(), description: $('aDesc').value.trim() || null, category_id: Number($('aCat').value), model_id: Number($('aModel').value), years: $('aYears').value.trim() || null, oem_code: $('aCode').value.trim() || null, condition: $('aCond').value, price: Number($('aPrice').value), ship_price: $('aShip').value === '' ? null : Number($('aShip').value), ship_days: $('aShipDays').value === '' ? null : Number($('aShipDays').value), city }).eq('id', editId).eq('seller_id', user.id); if (up.error) throw up.error; $('addForm').reset(); resetEdit(); closeAll(); toast('Skelbimas atnaujintas'); runSearch(true); openMine(); return; }
+    if (editId) { const up = await sb.from('listings').update({ title: $('aTitleIn').value.trim(), description: $('aDesc').value.trim() || null, category_id: Number($('aCat').value), model_id: Number($('aModel').value), years: $('aYears').value.trim() || null, oem_code: $('aCode').value.trim() || null, condition: $('aCond').value, price: Number($('aPrice').value), ship_price: $('aShip').value === '' ? null : Number($('aShip').value), ship_days: $('aShipDays').value === '' ? null : Number($('aShipDays').value), city }).eq('id', editId).eq('seller_id', user.id); if (up.error) throw up.error; const phFail = await saveEditPhotos(editId); $('addForm').reset(); resetEdit(); closeAll(); toast(phFail ? `Skelbimas atnaujintas, bet ${phFail} nuotraukų pakeisti nepavyko` : 'Skelbimas atnaujintas'); runSearch(true); openMine(); return; }
     const ins = await sb.from('listings').insert({
       seller_id: user.id, title: $('aTitleIn').value.trim(), description: $('aDesc').value.trim() || null,
       category_id: Number($('aCat').value), model_id: Number($('aModel').value), years: $('aYears').value.trim() || null,
