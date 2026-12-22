@@ -1079,13 +1079,15 @@ function orderCard(o, sell) {
   } else {
     if (o.status === 'new') acts = btn('cancelled', 'Atšaukti užsakymą', 'danger');
     else if (o.status === 'shipped') acts = btn('completed', 'Gavau detalę', 'primary');
+    if (o.status === 'confirmed' && !ordPaid[o.id] && ordReady[o.seller_id])
+      acts += `<button class="btn primary" type="button" data-pay="${o.id}">Apmokėti internetu (${eur(Number(o.price) + Number(o.ship_price || 0))})</button>`;
     if (o.listing_id && ['confirmed', 'shipped'].includes(o.status))
       acts += `<button class="btn" type="button" data-phone="${o.listing_id}">Rodyti pardavėjo telefoną</button>`;
   }
   return `<div class="ord"><div class="top2"><strong>${esc(o.title)}</strong><span class="st st-${esc(o.status)}">${esc(ST_LBL[o.status] || o.status)}</span></div>
     <div class="price">${eur(o.price)} <span class="fit">· ${new Date(o.created_at).toLocaleDateString('lt-LT')}</span></div>
     <dl>${who}<dt>Gavimas</dt><dd>${esc(SHIP_LBL[o.shipping] || '')}${o.ship_to ? ': ' + esc(o.ship_to) : ''}</dd>
-    <dt>Apmokėjimas</dt><dd>${esc(PAY_LBL[o.payment] || '')}</dd>${o.note ? `<dt>Žinutė</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
+    <dt>Apmokėjimas</dt><dd>${esc(PAY_LBL[o.payment] || '')}${ordPaid[o.id] ? ' · <strong>Apmokėta internetu ✓</strong>' : ''}</dd>${o.note ? `<dt>Žinutė</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
     ${acts ? `<div class="acts">${acts}</div>` : ''}<span class="phoneOut code" style="font-size:.95rem"></span></div>`;
 }
 async function openOrders(tab) {
@@ -1093,12 +1095,13 @@ async function openOrders(tab) {
   $('ordBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('orders');
   const [o, f] = await Promise.all([
     sb.from('orders').select(
-      'id,listing_id,title,price,buyer_name,buyer_phone,shipping,ship_to,payment,note,status,created_at,seller_id,buyer_id,seller:profiles!orders_seller_id_fkey(display_name)')
+      'id,listing_id,title,price,ship_price,buyer_name,buyer_phone,shipping,ship_to,payment,note,status,created_at,seller_id,buyer_id,seller:profiles!orders_seller_id_fkey(display_name)')
       .order('created_at', { ascending: false }),
     sb.from('offers').select('id,listing_id,title,list_price,amount,status,created_at,seller_id,buyer_id').order('created_at', { ascending: false })
   ]);
   if (o.error) { $('ordBody').innerHTML = '<p class="fit">Nepavyko įkelti užsakymų.</p>'; return; }
   const data = o.data, offers = f.data || [];
+  await loadPayInfo(data);
   const sell = data.filter((x) => x.seller_id === user.id), buy = data.filter((x) => x.buyer_id === user.id);
   ordTab = tab || ordTab || (sell.length ? 'sell' : 'buy');
   $('tabSell').textContent = `Gauti užsakymai (${sell.length})`; $('tabBuy').textContent = `Mano pirkimai (${buy.length})`;
@@ -1117,6 +1120,14 @@ async function openOrders(tab) {
 }
 async function ordersClick(e) {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pay) {
+    const old = b.textContent; b.disabled = true; b.textContent = 'Kraunama...';
+    const r = await payFn({ action: 'checkout', order: b.dataset.pay });
+    if (r.url) { location.href = r.url; return; }
+    b.disabled = false; b.textContent = old;
+    toast(PAY_ERR[r.error] || 'Nepavyko pradėti apmokėjimo');
+    return;
+  }
   if (b.dataset.phone) {
     const { data } = await sb.rpc('get_seller_phone', { p_listing: b.dataset.phone });
     b.closest('.ord').querySelector('.phoneOut').textContent = data || 'Telefono nėra.';
@@ -1148,6 +1159,52 @@ function route() {
   if (m) openListing(m[1]);
 }
 
+let ordPaid = {}, ordReady = {};
+const PAY_ERR = { seller_not_ready: 'Pardavėjas dar negali priimti mokėjimų internetu.', not_confirmed: 'Pirmiausia užsakymą turi patvirtinti pardavėjas.', already_paid: 'Užsakymas jau apmokėtas.', amount: 'Suma per maža apmokėjimui internetu (min. 0,50 €).', login: 'Prisijunkite iš naujo.' };
+async function payFn(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return { error: 'login' };
+  const r = await fetch(CFG.SUPABASE_URL.trim() + '/functions/v1/stripe', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token, apikey: CFG.SUPABASE_ANON_KEY.trim() }, body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch (e) { /* tuščias atsakymas */ }
+  return j;
+}
+async function loadPayInfo(rows) {
+  ordPaid = {}; ordReady = {};
+  try {
+    const ids = rows.map(x => x.id);
+    if (ids.length) {
+      const { data } = await sb.from('order_payments').select('order_id,status').in('order_id', ids);
+      (data || []).forEach(p => { if (p.status === 'paid') ordPaid[p.order_id] = true; });
+    }
+    const sellers = [...new Set(rows.filter(x => x.buyer_id === user.id && x.status === 'confirmed').map(x => x.seller_id))];
+    await Promise.all(sellers.map(async s => { const { data } = await sb.rpc('seller_can_receive', { p_seller: s }); ordReady[s] = !!data; }));
+  } catch (e) { /* neprivaloma */ }
+}
+async function payoutClick() {
+  const btn = $('btnPayout'); const old = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Kraunama...';
+  const s = await payFn({ action: 'status' });
+  const r = await payFn({ action: s.ready ? 'dashboard' : 'onboard' });
+  btn.disabled = false; btn.textContent = old;
+  if (r.url) { location.href = r.url; return; }
+  toast(r.ready ? 'Mokėjimų paskyra jau paruošta' : 'Nepavyko atidaryti Stripe. Bandykite dar kartą.');
+}
+async function payReturn() {
+  const q = new URLSearchParams(location.search);
+  const sid = q.get('sid'), st = q.get('stripe'), pay = q.get('pay');
+  if (!sid && !st && !pay) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (pay === 'cancel') { toast('Apmokėjimas nutrauktas'); return; }
+  if (!user) { toast('Prisijunkite, kad matytumėte būseną'); return; }
+  if (sid) {
+    const r = await payFn({ action: 'verify', sid });
+    toast(r.paid ? 'Apmokėjimas gautas. Ačiū!' : 'Apmokėjimas dar nepatvirtintas');
+    openOrders('buy'); return;
+  }
+  const s = await payFn({ action: 'status' });
+  toast(s.ready ? 'Mokėjimų paskyra paruošta. Galite gauti apmokėjimus.' : 'Registracija dar nebaigta. Spauskite „Gauti mokėjimus“ ir tęskite.');
+}
+
 // ---------- paleidimas ----------
 async function start() {
   sb = window.supabase.createClient(CFG.SUPABASE_URL.trim(), CFG.SUPABASE_ANON_KEY.trim());
@@ -1174,7 +1231,7 @@ async function start() {
   renderTiles(); $('tilesWrap').onclick = tilesClick;
   $('uPass').oninput = updatePassMeter; $('showPass').onchange = () => { $('uPass').type = $('showPass').checked ? 'text' : 'password'; };
   $('btnAdmin').onclick = openAdmin; $('adBody').onclick = adminClick; $('adQ').oninput = renderAdmin;
-$('btnImport').onclick = impOpen; $('impTpl').onclick = impTemplate; $('impFile').onchange = impOnFile; $('impPhotos').onchange = impOnPhotos; $('impGo').onclick = impRun;
+$('btnImport').onclick = impOpen; $('btnPayout').onclick = payoutClick; $('impTpl').onclick = impTemplate; $('impFile').onchange = impOnFile; $('impPhotos').onchange = impOnPhotos; $('impGo').onclick = impRun;
 $('sBody').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { const id = b.dataset.id; closeAll(); openListing(id); } };
   $('btnAdd').onclick = () => { resetEdit();
     if (!user) { pendingAction = () => showSheet('add'); openAuth('login', 'Norėdami įkelti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
@@ -1212,6 +1269,7 @@ $('sBody').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { co
 
   runSearch(true);
   route();
+  payReturn();
 }
 
 if (!CONFIGURED) {
