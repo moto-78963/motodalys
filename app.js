@@ -48,7 +48,7 @@ const ICON = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-
 
 function showSheet(id) { $(id).hidden = false; }
 function closeAll() {
-  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart'].forEach((i) => { $(i).hidden = true; });
+  ['detail', 'auth', 'add', 'mine', 'order', 'orders', 'cart', 'offer', 'favs', 'chat'].forEach((i) => { $(i).hidden = true; });
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -147,10 +147,10 @@ function cardHtml(l) {
   const m = l.models;
   const veh = m ? `${m.brands.name} ${m.name}${l.years ? ' · ' + l.years : ''}` : (l.years || '');
   const who = l.profiles && l.profiles.seller_type === 'shop' ? 'Parduotuvė / laužynas' : 'Privatus pardavėjas';
-  return `<button type="button" class="card" data-id="${esc(l.id)}"><div class="ph">${ph ? `<img loading="lazy" alt="" src="${esc(photoUrl(ph.path))}">` : ICON}</div>
+  return `<div class="cardw"><button type="button" class="card" data-id="${esc(l.id)}"><div class="ph">${ph ? `<img loading="lazy" alt="" src="${esc(photoUrl(ph.path))}">` : ICON}</div>
     <div class="cb"><h3>${esc(l.title)}</h3><div class="fit">${esc(veh)}</div><div class="code">${esc(l.oem_code || 'Be kodo')}</div>
     <div class="row"><span class="price">${eur(l.price)}</span><span class="badge b-${esc(l.condition)}">${esc(l.condition)}</span></div>
-    <div class="loc">${esc(l.city)} · ${who}</div></div></button>`;
+    <div class="loc">${esc(l.city)} · ${who}</div></div></button>${heartBtn(l.id)}</div>`;
 }
 function renderGrid(rows, count, reset) {
   totalCount = count;
@@ -185,11 +185,14 @@ async function openListing(id) {
     <dt>Pardavėjas</dt><dd>${esc(l.profiles ? l.profiles.display_name : '')} · ${who}</dd></dl>
     ${l.description ? `<p style="margin:0 0 12px;white-space:pre-wrap">${esc(l.description)}</p>` : ''}
     ${fits.length ? `<h3 style="font-size:1rem">Tinka šiems modeliams</h3><div class="fits">${fits.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
-    <div class="contact">${canBuy ? '<button class="btn primary" type="button" id="buyBtn">Pirkti</button><button class="btn" type="button" id="cartBtn">Į krepšelį</button>' : ''}<button class="btn${canBuy ? '' : ' primary'}" type="button" id="showPhone">Rodyti telefoną</button><span id="phone" class="code" style="font-size:1rem"></span></div>
+    <div class="contact">${canBuy ? '<button class="btn primary" type="button" id="buyBtn">Pirkti</button><button class="btn" type="button" id="cartBtn">Į krepšelį</button><button class="btn" type="button" id="offerBtn">Siūlyti kainą</button><button class="btn" type="button" id="msgBtn">Rašyti pardavėjui</button>' : ''}<button class="btn${canBuy ? '' : ' primary'}" type="button" id="showPhone">Rodyti telefoną</button><button class="btn" type="button" id="favBtn" data-id="${esc(l.id)}">${favs.has(l.id) ? '♥ Mėgstamiausiuose' : '♡ Į mėgstamiausius'}</button><span id="phone" class="code" style="font-size:1rem"></span></div>
     <p class="fit" style="margin:10px 0 0">Prieš pirkdami pasitikslinkite detalės būklę ir suderinamumą su pardavėju.</p>`;
   showSheet('detail');
+  $('favBtn').onclick = () => toggleFav(l.id);
   if (canBuy) {
     $('buyBtn').onclick = () => startOrder(l);
+    $('offerBtn').onclick = () => startOffer(l);
+    $('msgBtn').onclick = () => startChat(l);
     $('cartBtn').textContent = inCart(l.id) ? 'Krepšelyje ✓' : 'Į krepšelį';
     $('cartBtn').onclick = () => {
       if (inCart(l.id)) { $('detail').hidden = true; openCart(); return; }
@@ -284,7 +287,8 @@ async function submitAuth(e) {
 }
 function setUser(u) {
   user = u;
-  $('btnAuth').hidden = !!u; $('btnOut').hidden = !u; $('btnMine').hidden = !u; $('btnOrders').hidden = !u;
+  $('btnAuth').hidden = !!u; $('btnOut').hidden = !u; $('btnMine').hidden = !u; $('btnOrders').hidden = !u; $('btnFav').hidden = !u; $('btnChat').hidden = !u;
+  setTimeout(() => { loadFavs().then(paintHearts); refreshBadges(); }, 0);
 }
 
 // ---------- naujas skelbimas ----------
@@ -411,6 +415,197 @@ async function mineClick(e) {
   }
 }
 
+// ---------- pradžios plytelės ----------
+function renderTiles(all) {
+  const bs = brands.slice().sort((a, b) => a.name.localeCompare(b.name, 'lt'));
+  const dup = new Set(bs.filter((b, i) => bs.some((o, k) => k !== i && o.name === b.name)).map((b) => b.name));
+  const shown = all ? bs : bs.slice(0, 24);
+  $('brandTiles').innerHTML = shown.map((b) => `<button type="button" class="tile" data-brand="${b.id}" data-type="${esc(b.vehicle_type)}">${esc(b.name)}${dup.has(b.name) ? ' (' + esc(b.vehicle_type) + ')' : ''}</button>`).join('')
+    + (!all && bs.length > 24 ? '<button type="button" class="tile more" data-allbrands>Visos markės</button>' : '');
+  $('catTiles').innerHTML = cats.map((c) => `<button type="button" class="tile" data-cat="${c.id}">${esc(c.name)}</button>`).join('');
+}
+function tilesClick(e) {
+  const b = e.target.closest('.tile'); if (!b) return;
+  if (b.dataset.allbrands !== undefined) { renderTiles(true); return; }
+  if (b.dataset.brand) { $('fType').value = b.dataset.type; syncBrand(); $('fBrand').value = b.dataset.brand; syncModel(); }
+  if (b.dataset.cat) $('fCat').value = b.dataset.cat;
+  runSearch(true);
+  $('listHead').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ---------- mėgstamiausi ----------
+let favs = new Set();
+const heartBtn = (id) => `<button type="button" class="heart" data-fav="${esc(id)}" aria-pressed="${favs.has(id)}" aria-label="Mėgstamiausi">${favs.has(id) ? '♥' : '♡'}</button>`;
+async function loadFavs() {
+  favs = new Set();
+  if (user) { const { data } = await sb.from('favorites').select('listing_id'); (data || []).forEach((r) => favs.add(r.listing_id)); }
+}
+function paintHearts() {
+  document.querySelectorAll('.heart').forEach((h) => { const on = favs.has(h.dataset.fav); h.setAttribute('aria-pressed', String(on)); h.textContent = on ? '♥' : '♡'; });
+  const fb = document.getElementById('favBtn');
+  if (fb && fb.dataset.id) fb.textContent = favs.has(fb.dataset.id) ? '♥ Mėgstamiausiuose' : '♡ Į mėgstamiausius';
+}
+async function toggleFav(id) {
+  if (!user) { pendingAction = () => toggleFav(id); closeAll(); openAuth('login', 'Norėdami išsaugoti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
+  const on = favs.has(id);
+  const r = on ? await sb.from('favorites').delete().eq('listing_id', id).eq('user_id', user.id) : await sb.from('favorites').insert({ listing_id: id, user_id: user.id });
+  if (r.error) { toast('Nepavyko išsaugoti'); return; }
+  if (on) favs.delete(id); else favs.add(id);
+  paintHearts();
+  if (!$('favs').hidden) openFavs();
+}
+async function openFavs() {
+  if (!user) { openAuth('login'); return; }
+  $('favBody').innerHTML = '<p class="fit" style="grid-column:1/-1">Kraunama...</p>'; showSheet('favs');
+  const f = await sb.from('favorites').select('listing_id').order('created_at', { ascending: false });
+  if (f.error) { $('favBody').innerHTML = '<p class="fit" style="grid-column:1/-1">Nepavyko įkelti.</p>'; return; }
+  const ids = f.data.map((r) => r.listing_id);
+  if (!ids.length) { $('favBody').innerHTML = '<p class="fit" style="grid-column:1/-1">Mėgstamiausių dar nėra. Skelbime spauskite širdelę.</p>'; return; }
+  const { data, error } = await sb.from('listings').select(LIST_SELECT).in('id', ids).eq('status', 'active');
+  if (error) { $('favBody').innerHTML = '<p class="fit" style="grid-column:1/-1">Nepavyko įkelti.</p>'; return; }
+  const order = new Map(ids.map((id, i) => [id, i]));
+  data.sort((a, b) => order.get(a.id) - order.get(b.id));
+  $('favBody').innerHTML = data.length ? data.map(cardHtml).join('') : '<p class="fit" style="grid-column:1/-1">Šiuo metu aktyvių mėgstamiausių skelbimų nėra.</p>';
+}
+
+// ---------- ženkliukai ----------
+function setDot(id, n) { const d = $(id); if (!d) return; d.textContent = String(n); d.hidden = !n; }
+async function refreshBadges() {
+  if (!user) { setDot('chatN', 0); setDot('ordN', 0); return; }
+  try {
+    const [c, o, f] = await Promise.all([
+      sb.from('conversations').select('id,buyer_id,last_at,last_sender,buyer_read,seller_read'),
+      sb.from('orders').select('id', { count: 'exact', head: true }).eq('seller_id', user.id).eq('status', 'new'),
+      sb.from('offers').select('id', { count: 'exact', head: true }).eq('seller_id', user.id).eq('status', 'new')
+    ]);
+    const unread = (c.data || []).filter((x) => x.last_sender && x.last_sender !== user.id && new Date(x.last_at) > new Date(x.buyer_id === user.id ? x.buyer_read : x.seller_read)).length;
+    setDot('chatN', unread); setDot('ordN', (o.count || 0) + (f.count || 0));
+  } catch (e) { /* neprivaloma */ }
+}
+
+// ---------- pasiūlymai ----------
+let offerListing = null;
+const OF_LBL = { new: 'Laukia atsakymo', accepted: 'Priimtas', declined: 'Atmestas', withdrawn: 'Atšauktas' };
+function offerError(e) {
+  const m = (e && e.message) || '';
+  if (/listing_unavailable/.test(m)) return 'Šis skelbimas nebeaktyvus.';
+  if (/own_listing/.test(m)) return 'Savo skelbimui siūlyti kainos negalima.';
+  if (/duplicate_offer/.test(m)) return 'Jau turite aktyvų pasiūlymą šiam skelbimui.';
+  if (/bad_amount/.test(m)) return 'Siūloma kaina turi būti mažesnė už skelbimo kainą.';
+  if (/not_authenticated/.test(m)) return 'Prisijunkite iš naujo.';
+  return 'Nepavyko išsiųsti pasiūlymo.';
+}
+function startOffer(l) {
+  if (!user) { pendingAction = () => openListing(l.id); closeAll(); openAuth('login', 'Norėdami siūlyti kainą, prisijunkite arba užsiregistruokite.'); return; }
+  offerListing = l;
+  $('ofSum').innerHTML = `<strong>${esc(l.title)}</strong><span class="price">${eur(l.price)}</span>`;
+  $('ofAmount').value = ''; $('ofAmount').max = String(Math.max(1, Number(l.price) - 0.01)); setMsg('ofMsg', '');
+  $('detail').hidden = true; showSheet('offer'); $('ofAmount').focus();
+}
+async function submitOffer(e) {
+  e.preventDefault();
+  $('ofGo').disabled = true; setMsg('ofMsg', '');
+  try {
+    const { error } = await sb.rpc('make_offer', { p_listing: offerListing.id, p_amount: Number($('ofAmount').value) });
+    if (error) throw error;
+    closeAll(); toast('Pasiūlymas išsiųstas pardavėjui'); openOrders('offers');
+  } catch (err) { setMsg('ofMsg', offerError(err), 'err'); }
+  finally { $('ofGo').disabled = false; }
+}
+function offerCard(x) {
+  const mine = x.seller_id === user.id;
+  const btn = (st, txt, cls) => `<button class="btn ${cls || ''}" type="button" data-of="${x.id}" data-to="${st}">${txt}</button>`;
+  let acts = '';
+  if (mine && x.status === 'new') acts = btn('accepted', 'Priimti', 'primary') + btn('declined', 'Atmesti', 'danger');
+  else if (!mine && x.status === 'new') acts = btn('withdrawn', 'Atšaukti pasiūlymą', 'danger');
+  else if (!mine && x.status === 'accepted') acts = (x.listing_id ? `<button class="btn primary" type="button" data-buy="${x.listing_id}">Pirkti už ${eur(x.amount)}</button>` : '') + btn('withdrawn', 'Atsisakyti', 'danger');
+  const cls = x.status === 'new' ? 'new' : x.status === 'accepted' ? 'completed' : 'cancelled';
+  return `<div class="ord"><div class="top2"><strong>${esc(x.title)}</strong><span class="st st-${cls}">${esc(OF_LBL[x.status] || x.status)}</span></div>
+    <div class="price">${eur(x.amount)} <span class="fit">· skelbimo kaina ${eur(x.list_price)} · ${mine ? 'gautas pasiūlymas' : 'jūsų pasiūlymas'} · ${new Date(x.created_at).toLocaleDateString('lt-LT')}</span></div>
+    ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+}
+
+// ---------- žinutės ----------
+let chatConv = null, chatTimer = null, chatListing = null;
+function chatError(e) {
+  const m = (e && e.message) || '';
+  if (/too_many/.test(m)) return 'Per daug žinučių. Palaukite minutę.';
+  if (/bad_message/.test(m)) return 'Žinutė turi būti 1–1000 simbolių.';
+  if (/listing_unavailable/.test(m)) return 'Šis skelbimas nebeaktyvus.';
+  if (/own_listing/.test(m)) return 'Savo skelbimui rašyti negalima.';
+  return 'Nepavyko išsiųsti žinutės.';
+}
+function stopChatTimer() { clearInterval(chatTimer); chatTimer = null; }
+const fmtT = (t) => new Date(t).toLocaleString('lt-LT', { dateStyle: 'short', timeStyle: 'short' });
+async function openChats() {
+  if (!user) { openAuth('login'); return; }
+  stopChatTimer(); chatConv = null; chatListing = null;
+  $('chTitle').textContent = 'Žinutės';
+  $('chBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('chat');
+  const { data, error } = await sb.from('conversations').select('id,listing_id,title,seller_id,buyer_id,last_at,last_sender,buyer_read,seller_read').order('last_at', { ascending: false });
+  if (error) { $('chBody').innerHTML = '<p class="fit">Nepavyko įkelti žinučių.</p>'; return; }
+  if (!data.length) { $('chBody').innerHTML = '<p class="fit">Pokalbių dar nėra. Skelbime spauskite „Rašyti pardavėjui“.</p>'; refreshBadges(); return; }
+  $('chBody').innerHTML = data.map((c) => {
+    const unread = c.last_sender && c.last_sender !== user.id && new Date(c.last_at) > new Date(c.buyer_id === user.id ? c.buyer_read : c.seller_read);
+    return `<button type="button" class="conv${unread ? ' unread' : ''}" data-conv="${c.id}"><strong>${esc(c.title)}</strong><span class="fit">${c.seller_id === user.id ? 'Pirkėjas rašo jums' : 'Jūsų žinutės pardavėjui'} · ${fmtT(c.last_at)}</span>${unread ? '<span class="dot">naujas</span>' : ''}</button>`;
+  }).join('');
+  refreshBadges();
+}
+async function openThread(id, title) {
+  chatConv = id; chatListing = null;
+  $('chTitle').textContent = title || 'Pokalbis';
+  $('chBody').innerHTML = `<button type="button" class="btn" data-back>← Visi pokalbiai</button><div class="thread" id="thread"><p class="fit">Kraunama...</p></div>
+    <form class="chatform" id="chatForm"><textarea id="chText" rows="2" maxlength="1000" placeholder="Rašykite žinutę..." required></textarea><button class="btn primary" type="submit" id="chGo">Siųsti</button></form><div class="msg" id="chMsg" role="status"></div>`;
+  $('chatForm').onsubmit = sendChat;
+  await loadThread(true);
+  stopChatTimer();
+  chatTimer = setInterval(() => { if ($('chat').hidden) stopChatTimer(); else loadThread(false); }, 10000);
+}
+async function loadThread(scroll) {
+  if (!chatConv) return;
+  const { data, error } = await sb.from('messages').select('id,sender_id,body,created_at').eq('conversation_id', chatConv).order('created_at', { ascending: true });
+  const t = $('thread'); if (!t || error) return;
+  const atBottom = scroll || t.scrollTop + t.clientHeight >= t.scrollHeight - 40;
+  t.innerHTML = data.map((m) => `<div class="bub ${m.sender_id === user.id ? 'me' : 'them'}"><div>${esc(m.body)}</div><span>${fmtT(m.created_at)}</span></div>`).join('') || '<p class="fit">Žinučių dar nėra.</p>';
+  if (atBottom) t.scrollTop = t.scrollHeight;
+  sb.rpc('mark_read', { p_conv: chatConv }).then(refreshBadges);
+}
+async function sendChat(e) {
+  e.preventDefault();
+  const text = $('chText').value.trim(); if (!text) return;
+  $('chGo').disabled = true; setMsg('chMsg', '');
+  try {
+    if (chatListing) {
+      const { data, error } = await sb.rpc('start_conversation', { p_listing: chatListing.id, p_body: text });
+      if (error) throw error;
+      const title = chatListing.title; chatListing = null;
+      await openThread(data, title);
+      return;
+    }
+    const { error } = await sb.rpc('send_message', { p_conv: chatConv, p_body: text });
+    if (error) throw error;
+    $('chText').value = ''; await loadThread(true);
+  } catch (err) { setMsg('chMsg', chatError(err), 'err'); }
+  finally { const g = $('chGo'); if (g) g.disabled = false; }
+}
+async function startChat(l) {
+  if (!user) { pendingAction = () => openListing(l.id); closeAll(); openAuth('login', 'Norėdami rašyti pardavėjui, prisijunkite arba užsiregistruokite.'); return; }
+  $('detail').hidden = true; showSheet('chat'); stopChatTimer();
+  const ex = await sb.from('conversations').select('id').eq('listing_id', l.id).eq('buyer_id', user.id).maybeSingle();
+  if (ex.data) { openThread(ex.data.id, l.title); return; }
+  chatConv = null; chatListing = l;
+  $('chTitle').textContent = 'Rašyti pardavėjui';
+  $('chBody').innerHTML = `<div class="osum"><strong>${esc(l.title)}</strong><span class="price">${eur(l.price)}</span></div>
+    <form class="chatform" id="chatForm"><textarea id="chText" rows="3" maxlength="1000" placeholder="Pvz.: Ar detalė dar parduodama? Ar tinka mano modeliui?" required></textarea><button class="btn primary" type="submit" id="chGo">Siųsti</button></form>
+    <div class="msg" id="chMsg" role="status"></div><p class="fit">Nesiųskite slaptažodžių ar banko duomenų. Atsiskaitydami būkite atsargūs.</p>`;
+  $('chatForm').onsubmit = sendChat;
+}
+function chatClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.conv) openThread(b.dataset.conv, b.querySelector('strong').textContent);
+  else if (b.dataset.back !== undefined) openChats();
+}
+
 // ---------- krepšelis ----------
 const CART_KEY = 'motodalys_cart';
 let cart = [];
@@ -499,6 +694,13 @@ async function startOrder(l, items) {
   $('detail').hidden = true; $('cart').hidden = true;
   showSheet('order');
   try {
+    if (!items) {
+      const { data: of } = await sb.from('offers').select('amount').eq('listing_id', l.id).eq('buyer_id', user.id).eq('status', 'accepted').order('created_at', { ascending: false }).limit(1);
+      if (of && of[0]) $('oSum').innerHTML = `<strong>${esc(l.title)}</strong><span class="price">${eur(of[0].amount)} <span class="fit">(priimtas pasiūlymas)</span></span>`;
+    }
+  } catch (e) { /* neprivaloma */ }
+
+  try {
     const { data } = await sb.from('seller_contacts').select('phone').eq('user_id', user.id).maybeSingle();
     if (data && data.phone && !$('oPhone').value) $('oPhone').value = data.phone;
   } catch (e) { /* neprivaloma */ }
@@ -555,18 +757,29 @@ function orderCard(o, sell) {
 async function openOrders(tab) {
   if (!user) { openAuth('login'); return; }
   $('ordBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('orders');
-  const { data, error } = await sb.from('orders').select(
-    'id,listing_id,title,price,buyer_name,buyer_phone,shipping,ship_to,payment,note,status,created_at,seller_id,buyer_id,seller:profiles!orders_seller_id_fkey(display_name)')
-    .order('created_at', { ascending: false });
-  if (error) { $('ordBody').innerHTML = '<p class="fit">Nepavyko įkelti užsakymų. Ar paleistas užsakymų SQL?</p>'; return; }
-  const sell = data.filter((o) => o.seller_id === user.id), buy = data.filter((o) => o.buyer_id === user.id);
+  const [o, f] = await Promise.all([
+    sb.from('orders').select(
+      'id,listing_id,title,price,buyer_name,buyer_phone,shipping,ship_to,payment,note,status,created_at,seller_id,buyer_id,seller:profiles!orders_seller_id_fkey(display_name)')
+      .order('created_at', { ascending: false }),
+    sb.from('offers').select('id,listing_id,title,list_price,amount,status,created_at,seller_id,buyer_id').order('created_at', { ascending: false })
+  ]);
+  if (o.error) { $('ordBody').innerHTML = '<p class="fit">Nepavyko įkelti užsakymų.</p>'; return; }
+  const data = o.data, offers = f.data || [];
+  const sell = data.filter((x) => x.seller_id === user.id), buy = data.filter((x) => x.buyer_id === user.id);
   ordTab = tab || ordTab || (sell.length ? 'sell' : 'buy');
   $('tabSell').textContent = `Gauti užsakymai (${sell.length})`; $('tabBuy').textContent = `Mano pirkimai (${buy.length})`;
+  $('tabOffers').textContent = `Pasiūlymai (${offers.length})`;
   $('tabSell').setAttribute('aria-pressed', String(ordTab === 'sell')); $('tabBuy').setAttribute('aria-pressed', String(ordTab === 'buy'));
-  const list = ordTab === 'sell' ? sell : buy;
-  $('ordBody').innerHTML = list.length
-    ? list.map((o) => orderCard(o, ordTab === 'sell')).join('')
-    : `<p class="fit">${ordTab === 'sell' ? 'Gautų užsakymų dar nėra.' : 'Pirkimų dar nėra. Skelbime spauskite „Pirkti“.'}</p>`;
+  $('tabOffers').setAttribute('aria-pressed', String(ordTab === 'offers'));
+  if (ordTab === 'offers') {
+    $('ordBody').innerHTML = offers.length ? offers.map(offerCard).join('') : '<p class="fit">Pasiūlymų dar nėra. Skelbime spauskite „Siūlyti kainą“.</p>';
+  } else {
+    const list = ordTab === 'sell' ? sell : buy;
+    $('ordBody').innerHTML = list.length
+      ? list.map((x) => orderCard(x, ordTab === 'sell')).join('')
+      : `<p class="fit">${ordTab === 'sell' ? 'Gautų užsakymų dar nėra.' : 'Pirkimų dar nėra. Skelbime spauskite „Pirkti“.'}</p>`;
+  }
+  refreshBadges();
 }
 async function ordersClick(e) {
   const b = e.target.closest('button'); if (!b) return;
@@ -574,6 +787,18 @@ async function ordersClick(e) {
     const { data } = await sb.rpc('get_seller_phone', { p_listing: b.dataset.phone });
     b.closest('.ord').querySelector('.phoneOut').textContent = data || 'Telefono nėra.';
     b.hidden = true; return;
+  }
+  if (b.dataset.buy) {
+    const { data: l } = await sb.from('listings').select('id,title,price,status,seller_id').eq('id', b.dataset.buy).maybeSingle();
+    if (!l || l.status !== 'active') { toast('Skelbimas nebeaktyvus'); return; }
+    $('orders').hidden = true; startOrder(l); return;
+  }
+  if (b.dataset.of) {
+    if (b.dataset.to !== 'accepted' && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Spauskite dar kartą'; return; }
+    b.disabled = true;
+    const { error } = await sb.rpc('set_offer_status', { p_offer: b.dataset.of, p_status: b.dataset.to });
+    if (error) { toast('Nepavyko pakeisti'); b.disabled = false; return; }
+    toast('Atnaujinta'); openOrders(); return;
   }
   if (!b.dataset.ord) return;
   if (b.dataset.to === 'cancelled' && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Spauskite dar kartą'; return; }
@@ -608,7 +833,11 @@ async function start() {
 
   initSearchControls();
   initAddForm();
-  $('grid').onclick = (e) => { const c = e.target.closest('.card'); if (c) location.hash = '#listing/' + c.dataset.id; };
+  $('grid').onclick = (e) => {
+    const h = e.target.closest('.heart'); if (h) { toggleFav(h.dataset.fav); return; }
+    const c = e.target.closest('.card'); if (c) location.hash = '#listing/' + c.dataset.id;
+  };
+  renderTiles(); $('tilesWrap').onclick = tilesClick;
   $('btnAdd').onclick = () => {
     if (!user) { pendingAction = () => showSheet('add'); openAuth('login', 'Norėdami įkelti skelbimą, prisijunkite arba užsiregistruokite.'); return; }
     showSheet('add');
@@ -625,6 +854,15 @@ async function start() {
   $('ordBody').onclick = ordersClick;
   $('tabSell').onclick = () => openOrders('sell');
   $('tabBuy').onclick = () => openOrders('buy');
+  $('tabOffers').onclick = () => openOrders('offers');
+  $('btnFav').onclick = openFavs; $('btnChat').onclick = openChats;
+  $('favBody').onclick = (e) => {
+    const h = e.target.closest('.heart'); if (h) { toggleFav(h.dataset.fav); return; }
+    const c = e.target.closest('.card'); if (c) { closeAll(); location.hash = '#listing/' + c.dataset.id; }
+  };
+  $('chBody').onclick = chatClick;
+  $('offerForm').onsubmit = submitOffer;
+  setInterval(refreshBadges, 60000);
   $('mBody').onclick = mineClick;
   $('tabLogin').onclick = () => setAuthMode('login');
   $('forgot').onclick = () => { setAuthMode('forgot'); setMsg('authMsg', ''); $('uEmail').focus(); };

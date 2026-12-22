@@ -17,7 +17,9 @@
     </a>
     <nav class="nav">
       <button class="btn" id="btnCart" type="button">Krepšelis (<span id="cartN">0</span>)</button>
-      <button class="btn" id="btnOrders" type="button" hidden>Užsakymai</button>
+      <button class="btn" id="btnFav" type="button" hidden>♥ Mėgstamiausi</button>
+      <button class="btn" id="btnChat" type="button" hidden>Žinutės<span class="dot" id="chatN" hidden>0</span></button>
+      <button class="btn" id="btnOrders" type="button" hidden>Užsakymai<span class="dot" id="ordN" hidden>0</span></button>
       <button class="btn" id="btnMine" type="button" hidden>Mano skelbimai</button>
       <button class="btn" id="btnAuth" type="button">Prisijungti</button>
       <button class="btn" id="btnOut" type="button" hidden>Atsijungti</button>
@@ -38,6 +40,14 @@
     <div class="field wide"><label for="fQ">Detalės kodas arba pavadinimas</label><input id="fQ" type="search" placeholder="pvz. amortizatorius arba 5VY"></div>
   </form>
 
+  <section class="tiles" id="tilesWrap">
+    <h2>Ieškoti pagal markę</h2>
+    <div class="tiles-grid" id="brandTiles"></div>
+    <h2>Ieškoti pagal kategoriją</h2>
+    <div class="tiles-grid" id="catTiles"></div>
+  </section>
+
+  <h2 class="sect" id="listHead">Naujausi skelbimai</h2>
   <div class="bar">
     <div class="chips" id="conds" role="group" aria-label="Būklė"></div>
     <div class="inline"><label for="fMax">Iki</label><input id="fMax" type="number" min="0" step="10" placeholder="€"></div>
@@ -50,6 +60,12 @@
 
   <main class="grid" id="grid" aria-live="polite"></main>
   <div class="more"><button class="btn" id="btnMore" type="button" hidden>Rodyti daugiau</button></div>
+
+  <section class="about">
+    <h2>Apie Motodalys</h2>
+    <p>Motodalys yra naudotų motociklų, motorolerių, mopedų ir ATV detalių skelbimų svetainė Lietuvoje. Laužynai, parduotuvės ir privatūs pardavėjai čia kelia detales, o pirkėjai jas randa pagal transporto priemonės markę, modelį, kategoriją ar detalės kodą.</p>
+    <p>Radę detalę, galite parašyti pardavėjui, pasiūlyti kainą, įdėti prekę į krepšelį arba iš karto pateikti užsakymą. Prieš pirkdami pasitikslinkite detalės būklę ir suderinamumą su savo modeliu.</p>
+  </section>
 
   <footer>
     <span>Motodalys · naudotų motociklų, motorolerių, mopedų ir ATV detalių skelbimai.</span>
@@ -127,10 +143,37 @@
   </div>
 </div>
 
+<div class="sheet" id="offer" hidden>
+  <div class="panel narrow" role="dialog" aria-modal="true" aria-labelledby="ofTitle">
+    <header><h2 id="ofTitle">Siūlyti kainą</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div class="osum" id="ofSum"></div>
+    <form class="form1" id="offerForm">
+      <div class="field"><label for="ofAmount">Jūsų siūloma kaina, €</label><input id="ofAmount" type="number" min="1" step="0.01" required></div>
+      <p class="fit">Pardavėjas gali pasiūlymą priimti arba atmesti. Priėmus pasiūlymą, galėsite pirkti už pasiūlytą kainą.</p>
+      <div class="msg" id="ofMsg" role="status"></div>
+      <button class="btn primary" type="submit" id="ofGo">Siųsti pasiūlymą</button>
+    </form>
+  </div>
+</div>
+
+<div class="sheet" id="favs" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="favTitle">
+    <header><h2 id="favTitle">Mėgstamiausi</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div class="grid" id="favBody"></div>
+  </div>
+</div>
+
+<div class="sheet" id="chat" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="chTitle">
+    <header><h2 id="chTitle">Žinutės</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div id="chBody"></div>
+  </div>
+</div>
+
 <div class="sheet" id="orders" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="ordTitle">
     <header><h2 id="ordTitle">Užsakymai</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
-    <div class="tabs" style="margin-bottom:12px"><button type="button" class="chip" id="tabSell" aria-pressed="true">Gauti užsakymai</button><button type="button" class="chip" id="tabBuy" aria-pressed="false">Mano pirkimai</button></div>
+    <div class="tabs" style="margin-bottom:12px"><button type="button" class="chip" id="tabSell" aria-pressed="true">Gauti užsakymai</button><button type="button" class="chip" id="tabBuy" aria-pressed="false">Mano pirkimai</button><button type="button" class="chip" id="tabOffers" aria-pressed="false">Pasiūlymai</button></div>
     <div id="ordBody"></div>
   </div>
 </div>

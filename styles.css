@@ -149,3 +149,29 @@ footer{color:var(--muted);font-size:.85rem;padding-block:20px 32px;border-top:1p
 .cinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
 .cdesc{margin:0;color:var(--muted);font-size:.9rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .citem .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.tiles h2{font-size:1.05rem;margin:20px 0 8px}
+.tiles-grid{display:flex;flex-wrap:wrap;gap:8px}
+.tile{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 13px;cursor:pointer;font-weight:500;font-size:.9rem}
+.tile:hover{border-color:var(--accent);color:var(--accent)}
+.tile.more{color:var(--accent);border-style:dashed}
+.sect{font-size:1.25rem;margin:28px 0 0}
+.about{border-top:1px solid var(--line);padding-block:24px 8px;max-width:78ch}
+.about h2{font-size:1.15rem;margin-bottom:8px}
+.about p{color:var(--muted);margin:0 0 10px}
+.cardw{position:relative;display:flex;min-width:0}
+.cardw .card{flex:1}
+.heart{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:1.15rem;line-height:1;color:var(--muted);padding:0}
+.heart:hover{border-color:var(--accent)}
+.heart[aria-pressed="true"]{color:var(--bad)}
+.dot{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:999px;background:var(--bad);color:var(--bg);font-size:.72rem;font-weight:700;line-height:18px;text-align:center}
+.conv{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;position:relative}
+.conv:hover{border-color:var(--accent)}
+.conv.unread{border-color:var(--accent);background:var(--accent-soft)}
+.conv .dot{position:absolute;right:10px;top:10px}
+.thread{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto;margin:12px 0;padding:4px}
+.bub{max-width:85%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub span{display:block;font-size:.7rem;opacity:.7;margin-top:2px}
+.bub.me{align-self:flex-end;background:var(--accent);color:var(--accent-fg)}
+.bub.them{align-self:flex-start;background:var(--bg);border:1px solid var(--line)}
+.chatform{display:grid;gap:8px}
+.chatform textarea{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:9px 10px;width:100%;resize:vertical}
