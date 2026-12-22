@@ -4,7 +4,7 @@ const CFG = window.MOTODALYS_CONFIG || {};
 const CONFIGURED = typeof CFG.SUPABASE_URL === 'string' && /^https:\/\/.+\.supabase\.co\/?$/.test(CFG.SUPABASE_URL.trim()) &&
   typeof CFG.SUPABASE_ANON_KEY === 'string' && CFG.SUPABASE_ANON_KEY.length > 20 && !CFG.SUPABASE_ANON_KEY.includes('PASTE');
 
-const TYPES = ['Motociklas', 'Motoroleris', 'Mopedas', 'ATV'];
+const TYPES = ['Motociklas', 'Motoroleris', 'Mopedas', 'ATV', 'Vandens motociklas'];
 const CONDS = ['Nauja', 'Gera', 'Naudota', 'Dalims'];
 const CITIES = ['Vilnius', 'Kaunas', 'Klaipėda', 'Šiauliai', 'Panevėžys', 'Alytus', 'Marijampolė', 'Mažeikiai', 'Jonava', 'Utena', 'Kėdainiai', 'Telšiai', 'Tauragė', 'Ukmergė', 'Plungė', 'Kita'];
 const PAGE_SIZE = 24;
