@@ -85,7 +85,7 @@ function initSearchControls() {
   $('fBrand').onchange = () => { syncModel(); runSearch(true); };
   ['fModel', 'fCat', 'fCity', 'fSeller', 'fSort'].forEach((i) => { $(i).onchange = () => runSearch(true); });
   let tm; const debounced = () => { clearTimeout(tm); tm = setTimeout(() => runSearch(true), 350); };
-  $('fQ').oninput = debounced; $('fMax').oninput = debounced;
+  $('fQ').oninput = debounced; $('fMax').oninput = debounced; $('fYear').oninput = debounced;
   $('btnMore').onclick = () => runSearch(false);
 }
 function syncBrand() { fillSel($('fBrand'), brandOptions($('fType').value), 'Visos markės'); syncModel(); }
@@ -124,7 +124,7 @@ async function runSearch(reset) {
   const cat = $('fCat').value; if (cat) q = q.eq('category_id', Number(cat));
   const city = $('fCity').value; if (city) q = q.eq('city', city);
   const seller = $('fSeller').value; if (seller) q = q.eq('profiles.seller_type', seller);
-  const max = parseFloat($('fMax').value); if (!isNaN(max)) q = q.lte('price', max);
+  const max = parseFloat($('fMax').value); if (!isNaN(max)) q = q.lte('price', max); const yr = parseInt($('fYear').value, 10); if (!isNaN(yr)) q = q.lte('year_from', yr).gte('year_to', yr);
   if (condSel.size) q = q.in('condition', [...condSel]);
   const text = $('fQ').value.replace(/[,()%*\\]/g, ' ').trim();
   if (text) q = q.or(`title.ilike.%${text}%,oem_code.ilike.%${text}%,description.ilike.%${text}%`);
