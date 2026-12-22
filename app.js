@@ -48,7 +48,7 @@ const ICON = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-
 
 function showSheet(id) { $(id).hidden = false; }
 function closeAll() {
-  ['detail', 'auth', 'add', 'mine'].forEach((i) => { $(i).hidden = true; });
+  ['detail', 'auth', 'add', 'mine', 'order', 'orders'].forEach((i) => { $(i).hidden = true; });
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -174,6 +174,7 @@ async function openListing(id) {
   const fits = (l.listing_fits || []).map((f) => `${f.models.brands.name} ${f.models.name}${f.years ? ' ' + f.years : ''}`);
   if (m) fits.unshift(`${m.brands.name} ${m.name}${l.years ? ' ' + l.years : ''}`);
   const who = l.profiles && l.profiles.seller_type === 'shop' ? 'Parduotuvė / laužynas' : 'Privatus pardavėjas';
+  const canBuy = l.status === 'active' && !(user && user.id === l.seller_id);
   $('dBody').innerHTML =
     `<header><div><span class="badge b-${esc(l.condition)}">${esc(l.condition)}</span><h2 style="margin-top:6px">${esc(l.title)}</h2></div><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
     <div class="gal"><div class="main" id="gMain">${photos[0] ? `<img alt="" src="${esc(photoUrl(photos[0].path))}">` : ICON}</div>
@@ -184,9 +185,10 @@ async function openListing(id) {
     <dt>Pardavėjas</dt><dd>${esc(l.profiles ? l.profiles.display_name : '')} · ${who}</dd></dl>
     ${l.description ? `<p style="margin:0 0 12px;white-space:pre-wrap">${esc(l.description)}</p>` : ''}
     ${fits.length ? `<h3 style="font-size:1rem">Tinka šiems modeliams</h3><div class="fits">${fits.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
-    <div class="contact"><button class="btn primary" type="button" id="showPhone">Rodyti telefoną</button><span id="phone" class="code" style="font-size:1rem"></span></div>
+    <div class="contact">${canBuy ? '<button class="btn primary" type="button" id="buyBtn">Pirkti</button>' : ''}<button class="btn${canBuy ? '' : ' primary'}" type="button" id="showPhone">Rodyti telefoną</button><span id="phone" class="code" style="font-size:1rem"></span></div>
     <p class="fit" style="margin:10px 0 0">Prieš pirkdami pasitikslinkite detalės būklę ir suderinamumą su pardavėju.</p>`;
   showSheet('detail');
+  if (canBuy) $('buyBtn').onclick = () => startOrder(l);
   $('dBody').querySelectorAll('.ths button').forEach((b) => b.onclick = () => {
     $('gMain').innerHTML = `<img alt="" src="${esc(b.dataset.src)}">`;
     $('dBody').querySelectorAll('.ths button').forEach((x) => x.removeAttribute('aria-current'));
@@ -253,7 +255,7 @@ async function submitAuth(e) {
 }
 function setUser(u) {
   user = u;
-  $('btnAuth').hidden = !!u; $('btnOut').hidden = !u; $('btnMine').hidden = !u;
+  $('btnAuth').hidden = !!u; $('btnOut').hidden = !u; $('btnMine').hidden = !u; $('btnOrders').hidden = !u;
 }
 
 // ---------- naujas skelbimas ----------
@@ -380,6 +382,110 @@ async function mineClick(e) {
   }
 }
 
+// ---------- užsakymai ----------
+const SHIP_LBL = { locker: 'Paštomatas', courier: 'Kurjeris į namus', pickup: 'Atsiėmimas pas pardavėją' };
+const PAY_LBL = { transfer: 'Banko pavedimu', cash: 'Grynais atsiimant', agree: 'Susitarus su pardavėju' };
+const ST_LBL = { new: 'Naujas', confirmed: 'Patvirtintas', shipped: 'Išsiųsta / paruošta atsiėmimui', completed: 'Įvykdytas', cancelled: 'Atšauktas' };
+let orderListing = null;
+let ordTab = null;
+
+function orderError(e) {
+  const m = (e && e.message) || '';
+  if (/listing_unavailable/.test(m)) return 'Šis skelbimas nebeaktyvus.';
+  if (/own_listing/.test(m)) return 'Savo skelbimo pirkti negalima.';
+  if (/duplicate_order/.test(m)) return 'Jau turite aktyvų užsakymą šiai detalei.';
+  if (/address_required/.test(m)) return 'Įrašykite paštomatą arba adresą.';
+  if (/not_authenticated/.test(m)) return 'Prisijunkite iš naujo.';
+  return 'Nepavyko pateikti užsakymo. Patikrinkite laukus.';
+}
+function syncShip() {
+  const v = $('oShip').value;
+  $('oToRow').hidden = v === 'pickup';
+  $('oTo').required = v !== 'pickup';
+  $('oToLbl').textContent = v === 'courier' ? 'Pristatymo adresas' : 'Paštomatas (tinklas ir pavadinimas)';
+  $('oTo').placeholder = v === 'courier' ? 'Gatvė, namo nr., miestas, pašto kodas' : 'pvz. Omniva, Plungė, Maxima';
+}
+async function startOrder(l) {
+  if (!user) { pendingAction = () => openListing(l.id); closeAll(); openAuth('login', 'Norėdami pirkti, prisijunkite arba užsiregistruokite.'); return; }
+  orderListing = l;
+  $('oSum').innerHTML = `<strong>${esc(l.title)}</strong><span class="price">${eur(l.price)}</span>`;
+  $('oName').value = (user.user_metadata && user.user_metadata.display_name) || '';
+  $('oTo').value = ''; $('oNote').value = ''; setMsg('oMsg', '');
+  syncShip();
+  $('detail').hidden = true;
+  showSheet('order');
+  try {
+    const { data } = await sb.from('seller_contacts').select('phone').eq('user_id', user.id).maybeSingle();
+    if (data && data.phone && !$('oPhone').value) $('oPhone').value = data.phone;
+  } catch (e) { /* neprivaloma */ }
+}
+async function submitOrder(e) {
+  e.preventDefault();
+  $('oGo').disabled = true; setMsg('oMsg', '');
+  try {
+    const { error } = await sb.rpc('place_order', {
+      p_listing: orderListing.id, p_name: $('oName').value, p_phone: $('oPhone').value,
+      p_shipping: $('oShip').value, p_ship_to: $('oTo').value, p_payment: $('oPay').value, p_note: $('oNote').value });
+    if (error) throw error;
+    closeAll(); toast('Užsakymas pateiktas. Pardavėjas susisieks su jumis.');
+    openOrders('buy');
+  } catch (err) { setMsg('oMsg', orderError(err), 'err'); }
+  finally { $('oGo').disabled = false; }
+}
+
+function orderCard(o, sell) {
+  const who = sell
+    ? `<dt>Pirkėjas</dt><dd>${esc(o.buyer_name)}</dd><dt>Telefonas</dt><dd><a href="tel:${esc(o.buyer_phone.replace(/[^\d+]/g, ''))}">${esc(o.buyer_phone)}</a></dd>`
+    : `<dt>Pardavėjas</dt><dd>${esc(o.seller ? o.seller.display_name : '')}</dd>`;
+  const btn = (st, txt, cls) => `<button class="btn ${cls || ''}" type="button" data-ord="${o.id}" data-to="${st}">${txt}</button>`;
+  let acts = '';
+  if (sell) {
+    if (o.status === 'new') acts = btn('confirmed', 'Patvirtinti', 'primary') + btn('cancelled', 'Atmesti', 'danger');
+    else if (o.status === 'confirmed') acts = btn('shipped', 'Pažymėti išsiųsta', 'primary') + btn('cancelled', 'Atšaukti', 'danger');
+    else if (o.status === 'shipped') acts = btn('completed', 'Pažymėti įvykdyta', 'primary');
+  } else {
+    if (o.status === 'new') acts = btn('cancelled', 'Atšaukti užsakymą', 'danger');
+    else if (o.status === 'shipped') acts = btn('completed', 'Gavau detalę', 'primary');
+    if (o.listing_id && ['confirmed', 'shipped'].includes(o.status))
+      acts += `<button class="btn" type="button" data-phone="${o.listing_id}">Rodyti pardavėjo telefoną</button>`;
+  }
+  return `<div class="ord"><div class="top2"><strong>${esc(o.title)}</strong><span class="st st-${esc(o.status)}">${esc(ST_LBL[o.status] || o.status)}</span></div>
+    <div class="price">${eur(o.price)} <span class="fit">· ${new Date(o.created_at).toLocaleDateString('lt-LT')}</span></div>
+    <dl>${who}<dt>Gavimas</dt><dd>${esc(SHIP_LBL[o.shipping] || '')}${o.ship_to ? ': ' + esc(o.ship_to) : ''}</dd>
+    <dt>Apmokėjimas</dt><dd>${esc(PAY_LBL[o.payment] || '')}</dd>${o.note ? `<dt>Žinutė</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
+    ${acts ? `<div class="acts">${acts}</div>` : ''}<span class="phoneOut code" style="font-size:.95rem"></span></div>`;
+}
+async function openOrders(tab) {
+  if (!user) { openAuth('login'); return; }
+  $('ordBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('orders');
+  const { data, error } = await sb.from('orders').select(
+    'id,listing_id,title,price,buyer_name,buyer_phone,shipping,ship_to,payment,note,status,created_at,seller_id,buyer_id,seller:profiles!orders_seller_id_fkey(display_name)')
+    .order('created_at', { ascending: false });
+  if (error) { $('ordBody').innerHTML = '<p class="fit">Nepavyko įkelti užsakymų. Ar paleistas užsakymų SQL?</p>'; return; }
+  const sell = data.filter((o) => o.seller_id === user.id), buy = data.filter((o) => o.buyer_id === user.id);
+  ordTab = tab || ordTab || (sell.length ? 'sell' : 'buy');
+  $('tabSell').textContent = `Gauti užsakymai (${sell.length})`; $('tabBuy').textContent = `Mano pirkimai (${buy.length})`;
+  $('tabSell').setAttribute('aria-pressed', String(ordTab === 'sell')); $('tabBuy').setAttribute('aria-pressed', String(ordTab === 'buy'));
+  const list = ordTab === 'sell' ? sell : buy;
+  $('ordBody').innerHTML = list.length
+    ? list.map((o) => orderCard(o, ordTab === 'sell')).join('')
+    : `<p class="fit">${ordTab === 'sell' ? 'Gautų užsakymų dar nėra.' : 'Pirkimų dar nėra. Skelbime spauskite „Pirkti“.'}</p>`;
+}
+async function ordersClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.phone) {
+    const { data } = await sb.rpc('get_seller_phone', { p_listing: b.dataset.phone });
+    b.closest('.ord').querySelector('.phoneOut').textContent = data || 'Telefono nėra.';
+    b.hidden = true; return;
+  }
+  if (!b.dataset.ord) return;
+  if (b.dataset.to === 'cancelled' && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Spauskite dar kartą'; return; }
+  b.disabled = true;
+  const { error } = await sb.rpc('set_order_status', { p_order: b.dataset.ord, p_status: b.dataset.to });
+  if (error) { toast('Nepavyko pakeisti būsenos'); b.disabled = false; return; }
+  toast('Atnaujinta'); openOrders(); runSearch(true);
+}
+
 // ---------- maršrutas (nuoroda į skelbimą) ----------
 function route() {
   const m = /^#listing\/([0-9a-f-]{36})$/i.exec(location.hash);
@@ -410,6 +516,12 @@ async function start() {
   $('btnAuth').onclick = () => openAuth('login');
   $('btnOut').onclick = async () => { await sb.auth.signOut(); closeAll(); toast('Atsijungta'); };
   $('btnMine').onclick = openMine;
+  $('btnOrders').onclick = () => openOrders();
+  $('orderForm').onsubmit = submitOrder;
+  $('oShip').onchange = syncShip;
+  $('ordBody').onclick = ordersClick;
+  $('tabSell').onclick = () => openOrders('sell');
+  $('tabBuy').onclick = () => openOrders('buy');
   $('mBody').onclick = mineClick;
   $('tabLogin').onclick = () => setAuthMode('login');
   $('tabSignup').onclick = () => setAuthMode('signup');

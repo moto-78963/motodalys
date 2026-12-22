@@ -128,3 +128,16 @@ footer{color:var(--muted);font-size:.85rem;padding-block:20px 32px;border-top:1p
 .legal th,.legal td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
 .legal th{background:var(--accent-soft)}
 .back{display:inline-block;margin-top:6px;color:var(--accent)}
+
+.osum{background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ord{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;display:grid;gap:6px;min-width:0}
+.ord .top2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start}
+.ord .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.ord dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0;font-size:.9rem}
+.ord dt{color:var(--muted)}
+.ord dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.st{border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.st-new{background:var(--warn-soft);color:var(--warn)}
+.st-confirmed,.st-shipped{background:var(--accent-soft);color:var(--accent)}
+.st-completed{background:var(--good-soft);color:var(--good)}
+.st-cancelled{background:var(--bad-soft);color:var(--bad)}

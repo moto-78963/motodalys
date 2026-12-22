@@ -16,6 +16,7 @@
       Motodalys
     </a>
     <nav class="nav">
+      <button class="btn" id="btnOrders" type="button" hidden>Užsakymai</button>
       <button class="btn" id="btnMine" type="button" hidden>Mano skelbimai</button>
       <button class="btn" id="btnAuth" type="button">Prisijungti</button>
       <button class="btn" id="btnOut" type="button" hidden>Atsijungti</button>
@@ -96,6 +97,32 @@
       <div class="msg full" id="addMsg" role="status"></div>
       <div class="full actions"><button class="btn" type="button" data-close>Atšaukti</button><button class="btn primary" type="submit" id="addGo">Paskelbti</button></div>
     </form>
+  </div>
+</div>
+
+<div class="sheet" id="order" hidden>
+  <div class="panel narrow" role="dialog" aria-modal="true" aria-labelledby="oTitle">
+    <header><h2 id="oTitle">Užsakymas</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div class="osum" id="oSum"></div>
+    <form class="form1" id="orderForm">
+      <div class="field"><label for="oName">Vardas, pavardė</label><input id="oName" required minlength="2" maxlength="80" autocomplete="name"></div>
+      <div class="field"><label for="oPhone">Telefonas</label><input id="oPhone" type="tel" required minlength="6" maxlength="30" autocomplete="tel" placeholder="+370..."></div>
+      <div class="field"><label for="oShip">Gavimo būdas</label><select id="oShip"><option value="locker">Paštomatas</option><option value="courier">Kurjeris į namus</option><option value="pickup">Atsiimsiu pas pardavėją</option></select></div>
+      <div class="field" id="oToRow"><label for="oTo" id="oToLbl">Paštomatas (tinklas ir pavadinimas)</label><input id="oTo" maxlength="200" placeholder="pvz. Omniva, Plungė, Maxima"></div>
+      <div class="field"><label for="oPay">Apmokėjimas</label><select id="oPay"><option value="transfer">Banko pavedimu</option><option value="cash">Grynais atsiimant</option><option value="agree">Susitarsime su pardavėju</option></select></div>
+      <div class="field"><label for="oNote">Žinutė pardavėjui (neprivaloma)</label><textarea id="oNote" rows="2" maxlength="500"></textarea></div>
+      <p class="fit">Apmokėjimas ir siuntimas kol kas derinami tiesiogiai su pardavėju, ne per svetainę. Prieš mokėdami įsitikinkite, kad detalė tinka jūsų modeliui.</p>
+      <div class="msg" id="oMsg" role="status"></div>
+      <button class="btn primary" type="submit" id="oGo">Pateikti užsakymą</button>
+    </form>
+  </div>
+</div>
+
+<div class="sheet" id="orders" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="ordTitle">
+    <header><h2 id="ordTitle">Užsakymai</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <div class="tabs" style="margin-bottom:12px"><button type="button" class="chip" id="tabSell" aria-pressed="true">Gauti užsakymai</button><button type="button" class="chip" id="tabBuy" aria-pressed="false">Mano pirkimai</button></div>
+    <div id="ordBody"></div>
   </div>
 </div>
 
