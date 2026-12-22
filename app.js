@@ -416,11 +416,12 @@ async function mineClick(e) {
 }
 
 // ---------- pradžios plytelės ----------
+function monoBadge(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360; const t = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2); return `<span class="mono" style="background:hsl(${h} 38% 34%)" aria-hidden="true">${esc(t)}</span>`; }
 function renderTiles(all) {
   const bs = brands.slice().sort((a, b) => a.name.localeCompare(b.name, 'lt'));
   const dup = new Set(bs.filter((b, i) => bs.some((o, k) => k !== i && o.name === b.name)).map((b) => b.name));
   const shown = all ? bs : bs.slice(0, 24);
-  $('brandTiles').innerHTML = shown.map((b) => `<button type="button" class="tile" data-brand="${b.id}" data-type="${esc(b.vehicle_type)}">${esc(b.name)}${dup.has(b.name) ? ' (' + esc(b.vehicle_type) + ')' : ''}</button>`).join('')
+  $('brandTiles').innerHTML = shown.map((b) => `<button type="button" class="tile" data-brand="${b.id}" data-type="${esc(b.vehicle_type)}">${monoBadge(b.name)}${esc(b.name)}${dup.has(b.name) ? ' (' + esc(b.vehicle_type) + ')' : ''}</button>`).join('')
     + (!all && bs.length > 24 ? '<button type="button" class="tile more" data-allbrands>Visos markės</button>' : '');
   $('catTiles').innerHTML = cats.map((c) => `<button type="button" class="tile" data-cat="${c.id}">${esc(c.name)}</button>`).join('');
 }

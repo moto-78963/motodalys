@@ -175,3 +175,5 @@ footer{color:var(--muted);font-size:.85rem;padding-block:20px 32px;border-top:1p
 .bub.them{align-self:flex-start;background:var(--bg);border:1px solid var(--line)}
 .chatform{display:grid;gap:8px}
 .chatform textarea{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:9px 10px;width:100%;resize:vertical}
+.tile{display:inline-flex;align-items:center}
+.mono{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;margin-right:8px;font-size:10px;font-weight:700;letter-spacing:.02em;color:#fff;flex:none}
