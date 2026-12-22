@@ -97,7 +97,7 @@ function syncModel() {
 
 // ---------- paieška ----------
 const LIST_SELECT = 'id,title,price,condition,city,years,oem_code,created_at,model_id,' +
-  'categories(name),models!model_id(name,brands(name,vehicle_type)),profiles!inner(display_name,seller_type),listing_photos(path,sort)';
+  'categories(name),models!model_id(name,brands(name,vehicle_type)),profiles!listings_seller_id_fkey!inner(display_name,seller_type),listing_photos(path,sort)';
 
 async function runSearch(reset) {
   const seq = ++searchSeq;
@@ -166,7 +166,7 @@ function renderGrid(rows, count, reset) {
 async function openListing(id) {
   const { data: l, error } = await sb.from('listings').select(
     'id,title,description,price,condition,city,years,oem_code,status,seller_id,categories(name),models!model_id(name,brands(name,vehicle_type)),' +
-    'profiles(display_name,seller_type),listing_photos(path,sort),listing_fits(years,models(name,brands(name)))').eq('id', id).maybeSingle();
+    'profiles!listings_seller_id_fkey(display_name,seller_type),listing_photos(path,sort),listing_fits(years,models(name,brands(name)))').eq('id', id).maybeSingle();
   if (error || !l) { toast('Skelbimas nerastas'); history.replaceState(null, '', location.pathname); return; }
   const photos = sortedPhotos(l);
   const m = l.models;
