@@ -53,11 +53,22 @@ function closeAll() {
 }
 
 // ---------- katalogas ----------
+async function loadAllModels() {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('models').select('id,name,brand_id').order('id').range(from, from + 999);
+    if (error) return { data: null, error };
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  all.sort((x, y) => x.name.localeCompare(y.name, 'lt', { numeric: true }));
+  return { data: all, error: null };
+}
 async function loadCatalog() {
   const [c, b, m] = await Promise.all([
     sb.from('categories').select('id,name').order('sort'),
     sb.from('brands').select('id,name,vehicle_type').order('name'),
-    sb.from('models').select('id,name,brand_id').order('name')
+    loadAllModels()
   ]);
   if (c.error || b.error || m.error) throw (c.error || b.error || m.error);
   cats = c.data; brands = b.data; models = m.data;
