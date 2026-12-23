@@ -1076,6 +1076,7 @@ function orderCard(o, sell) {
     if (o.status === 'new') acts = btn('confirmed', 'Patvirtinti', 'primary') + btn('cancelled', 'Atmesti', 'danger');
     else if (o.status === 'confirmed') acts = btn('shipped', 'Pažymėti išsiųsta', 'primary') + btn('cancelled', 'Atšaukti', 'danger');
     else if (o.status === 'shipped') acts = btn('completed', 'Pažymėti įvykdyta', 'primary');
+    if (ordPaid[o.id] && o.status !== 'cancelled') acts = acts.split('</button>').filter(x => x && x.indexOf('data-to="cancelled"') < 0).map(x => x + '</button>').join('') + '<button class="btn danger" type="button" data-refund="' + o.id + '">Grąžinti pinigus</button>';
   } else {
     if (o.status === 'new') acts = btn('cancelled', 'Atšaukti užsakymą', 'danger');
     else if (o.status === 'shipped') acts = btn('completed', 'Gavau detalę', 'primary');
@@ -1126,6 +1127,15 @@ async function ordersClick(e) {
     if (r.url) { location.href = r.url; return; }
     b.disabled = false; b.textContent = old;
     toast(PAY_ERR[r.error] || 'Nepavyko pradėti apmokėjimo');
+    return;
+  }
+  if (b.dataset.refund) {
+    if (!confirm('Grąžinti pinigus pirkėjui? Užsakymas bus atšauktas.')) return;
+    b.disabled = true; b.textContent = 'Kraunama...';
+    const r = await payFn({ action: 'refund', order_id: b.dataset.refund });
+    if (r.refunded) { toast('Pinigai grąžinti pirkėjui'); openOrders('sell'); return; }
+    b.disabled = false; b.textContent = 'Grąžinti pinigus';
+    toast(r.error === 'already_refunded' ? 'Pinigai jau grąžinti' : 'Nepavyko grąžinti pinigų');
     return;
   }
   if (b.dataset.phone) {
