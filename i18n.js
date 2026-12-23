@@ -2,6 +2,7 @@
 (function(){
 'use strict';
 var D=[
+["Krepšelis (","Cart ("],["pvz. 2015","e.g. 2015"],["pvz. 6.00","e.g. 6.00"],["pvz. 2","e.g. 2"],
 ["Vandens motociklas","Jet ski"],["Motociklas","Motorcycle"],["Motoroleris","Scooter"],["Mopedas","Moped"],
 ["Visi tipai","All types"],["Visos kategorijos","All categories"],["Visi miestai","All cities"],["Visos markės","All brands"],["Visi modeliai","All models"],
 ["Pirmiausia pasirinkite markę","Select a brand first"],["Kita","Other"],
@@ -119,7 +120,7 @@ var P=[
 ["Importuota skelbimų: {}","Listings imported: {}"],["Importas sustojo po {} skelbimų:","Import stopped after {} listings:"],["Pirkti už {}","Buy for {}"],["{} prek. iš krepšelio","{} item(s) from the cart"],
 ["Pateikta užsakymų: {}, nepavyko: {}","Orders placed: {}, failed: {}"],["Pateikta užsakymų: {}","Orders placed: {}"],["Apmokėti internetu ({})","Pay online ({})"],
 ["Gauti užsakymai ({})","Received orders ({})"],["Mano pirkimai ({})","My purchases ({})"],["Pasiūlymai ({})","Offers ({})"],["Krepšelis ({})","Cart ({})"],
-["Siuntimas: {} · {}","Shipping: {} · {}"]
+["Siuntimas: {} · {}","Shipping: {} · {}"],["{} skelb.","{} listings"]
 ];
 var PRE=[
 ["Nepavyko paskelbti:","Could not publish:"],["Nepavyko:","Failed:"],["Klaida:","Error:"],["Pasirinkta nuotraukų:","Photos selected:"],["Iš viso klientų:","Total customers:"],["· užblokuota:","· blocked:"],
