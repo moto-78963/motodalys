@@ -131,6 +131,7 @@
       <div class="field"><label for="oPhone">Telefonas</label><input id="oPhone" type="tel" required minlength="6" maxlength="30" autocomplete="tel" placeholder="+370..."></div>
       <div class="field"><label for="oShip">Gavimo būdas</label><select id="oShip"><option value="locker">Paštomatas</option><option value="courier">Kurjeris į namus</option><option value="pickup">Atsiimsiu pas pardavėją</option></select></div>
       <div class="field" id="oCarRow"><label for="oCar">Kurjerių tarnyba</label><select id="oCar"><option value="Omniva">Omniva</option><option value="DPD">DPD</option><option value="LP Express">LP Express</option><option value="Venipak">Venipak</option><option value="DHL">DHL</option><option value="UPS">UPS</option><option value="">Kita / susitarsime su pardavėju</option></select></div>
+      <p class="fit" id="oShipInfo"></p>
       <div class="field" id="oToRow"><label for="oTo" id="oToLbl">Paštomatas (miestas ir pavadinimas)</label><input id="oTo" maxlength="170" placeholder="pvz. Plungė, Maxima"></div>
       <div class="field"><label for="oPay">Apmokėjimas</label><select id="oPay"><option value="transfer">Banko pavedimu</option><option value="cash">Grynais atsiimant</option><option value="agree">Susitarsime su pardavėju</option></select></div>
       <div class="field"><label for="oNote">Žinutė pardavėjui (neprivaloma)</label><textarea id="oNote" rows="2" maxlength="500"></textarea></div>
@@ -188,7 +189,18 @@
     <header><h2 id="mTitle">Mano skelbimai</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
     <div class="field"><button class="btn" type="button" id="btnImport">Importuoti iš Excel / CSV</button></div>
     <div class="field"><button class="btn" type="button" id="btnPayout">Gauti mokėjimus (Stripe)</button></div>
+    <div class="field"><button class="btn" type="button" id="btnShipPrices">Mano siuntimo kainos</button></div>
     <div id="mBody"></div>
+  </div>
+</div>
+
+<div class="sheet" id="shipset" hidden>
+  <div class="panel narrow" role="dialog" aria-modal="true" aria-labelledby="ssTitle">
+    <header><h2 id="ssTitle">Siuntimo kainos</h2><button class="x" type="button" data-close aria-label="Uždaryti">×</button></header>
+    <p class="fit">Įrašykite kainą eurais, kurią pirkėjas moka už siuntimą kiekviena tarnyba: pirmas laukelis paštomatui, antras kurjeriui į namus. Tuščias laukelis reiškia, kad to būdo nesiūlote.</p>
+    <div id="ssBody"></div>
+    <div class="msg" id="ssMsg" role="status"></div>
+    <button class="btn primary" type="button" id="ssSave">Išsaugoti</button>
   </div>
 </div>
 
