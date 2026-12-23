@@ -177,6 +177,7 @@ function apply(){
   document.documentElement.lang=lang==='en'?'en':'lt';
   if(lang==='en'){document.title=TITLE_EN;walk(document.body);}
   else{document.title=TITLE_LT;restore(document.body);}
+  var LM={"taisykles.html":"terms.html","privatumas.html":"privacy.html","duk.html":"faq.html"};document.querySelectorAll("a[href]").forEach(function(a){var h=a.getAttribute("href");if(lang==="en"&&LM[h])a.setAttribute("href",LM[h]);else if(lang!=="en"){for(var k in LM){if(LM[k]===h)a.setAttribute("href",k);}}});
   if(btn){btn.textContent=lang==='en'?'LT':'EN';btn.setAttribute('aria-label',lang==='en'?'Lietuvių kalba':'English');}
 }
 function setLang(l){lang=l;try{localStorage.setItem('mdlang',l);}catch(e){}apply();}
