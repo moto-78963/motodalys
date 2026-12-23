@@ -1012,9 +1012,10 @@ function orderError(e) {
 function syncShip() {
   const v = $('oShip').value;
   $('oToRow').hidden = v === 'pickup';
+  $('oCarRow').hidden = v === 'pickup';
   $('oTo').required = v !== 'pickup';
-  $('oToLbl').textContent = v === 'courier' ? 'Pristatymo adresas' : 'Paštomatas (tinklas ir pavadinimas)';
-  $('oTo').placeholder = v === 'courier' ? 'Gatvė, namo nr., miestas, pašto kodas' : 'pvz. Omniva, Plungė, Maxima';
+  $('oToLbl').textContent = v === 'courier' ? 'Pristatymo adresas' : 'Paštomatas (miestas ir pavadinimas)';
+  $('oTo').placeholder = v === 'courier' ? 'Gatvė, namo nr., miestas, pašto kodas' : 'pvz. Plungė, Maxima';
 }
 async function startOrder(l, items) {
   if (!user) { pendingAction = () => openListing(l.id); closeAll(); openAuth('login', 'Norėdami pirkti, prisijunkite arba užsiregistruokite.'); return; }
@@ -1042,7 +1043,7 @@ async function startOrder(l, items) {
 async function submitOrder(e) {
   e.preventDefault();
   $('oGo').disabled = true; setMsg('oMsg', '');
-  const f = { p_name: $('oName').value, p_phone: $('oPhone').value, p_shipping: $('oShip').value, p_ship_to: $('oTo').value, p_payment: $('oPay').value, p_note: $('oNote').value };
+  const f = { p_name: $('oName').value, p_phone: $('oPhone').value, p_shipping: $('oShip').value, p_ship_to: ($('oShip').value !== 'pickup' && $('oCar').value ? $('oCar').value + ': ' : '') + $('oTo').value, p_payment: $('oPay').value, p_note: $('oNote').value };
   try {
     if (orderItems) {
       let ok = 0, fail = 0;
