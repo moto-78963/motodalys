@@ -82,7 +82,7 @@ var D=[
 ["Nepavyko prisijungti prie duomenų bazės. Patikrinkite, ar paleistas SQL failas ir ar config.js raktai teisingi.","Could not connect to the database."],
 ["Svetainė dar nesukonfigūruota: faile config.js įrašykite savo Supabase adresą ir raktą.","The site is not configured yet."],
 ["Motodalys","Motodalys"],["♥ Mėgstamiausi","♥ Favourites"],["Užsakymai","Orders"],["Mano skelbimai","My listings"],["Klientai","Customers"],["Prisijungti","Log in"],["Atsijungti","Log out"],["+ Įkelti skelbimą","+ Post a listing"],
-["Laužynai ir privatūs pardavėjai","Scrapyards and private sellers"],["Naudotos","Used"],["motociklų","motorcycle"],["ir motorolerių detalės","and scooter parts"],
+["Laužynai ir privatūs pardavėjai","Scrapyards and private sellers"],["Naudotos","Used"],["motociklų","motorcycle"],["ir motorolerių detalės","and scooter parts"],["detalės","parts"],
 ["Pasirinkite savo transporto priemonę arba įveskite detalės kodą ir raskite tinkamas detales iš laužynų bei privačių pardavėjų.","Choose your vehicle or enter a part code and find the right parts from scrapyards and private sellers."],
 ["motociklai, motoroleriai, ATV, vandens motociklai","motorcycles, scooters, ATVs, jet skis"],["Apmokėjimas kortele","Card payment"],["saugiai internetu","securely online"],["14 dienų","14 days"],["detalės grąžinimas","part returns"],
 ["Tipas","Type"],["Modelis","Model"],["Metai","Year"],["Kategorija","Category"],["Detalės kodas arba pavadinimas","Part code or name"],["Ieškoti pagal markę","Search by brand"],["Ieškoti pagal kategoriją","Search by category"],
