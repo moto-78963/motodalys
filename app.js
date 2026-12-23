@@ -1151,13 +1151,15 @@ function orderCard(o, sell) {
     else if (o.status === 'shipped') acts = btn('completed', 'Gavau detalę', 'primary');
     if (o.status === 'confirmed' && !ordPaid[o.id] && ordReady[o.seller_id])
       acts += `<button class="btn primary" type="button" data-pay="${o.id}">Apmokėti internetu (${eur(Number(o.price) + Number(o.ship_price || 0))})</button>`;
+    if (['shipped', 'completed'].includes(o.status) && !o.return_requested_at)
+      acts += '<button class="btn" type="button" data-return="' + o.id + '">Noriu grąžinti (14 d.)</button>';
     if (o.listing_id && ['confirmed', 'shipped'].includes(o.status))
       acts += `<button class="btn" type="button" data-phone="${o.listing_id}">Rodyti pardavėjo telefoną</button>`;
   }
   return `<div class="ord"><div class="top2"><strong>${esc(o.title)}</strong><span class="st st-${esc(o.status)}">${esc(ST_LBL[o.status] || o.status)}</span></div>
     <div class="price">${eur(o.price)} <span class="fit">· ${new Date(o.created_at).toLocaleDateString('lt-LT')}</span></div>
     <dl>${who}<dt>Gavimas</dt><dd>${esc(SHIP_LBL[o.shipping] || '')}${o.ship_to ? ': ' + esc(o.ship_to) : ''}</dd>
-    <dt>Apmokėjimas</dt><dd>${esc(PAY_LBL[o.payment] || '')}${ordPaid[o.id] ? ' · <strong>Apmokėta internetu ✓</strong>' : ''}</dd>${o.note ? `<dt>Žinutė</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
+    <dt>Apmokėjimas</dt><dd>${esc(PAY_LBL[o.payment] || '')}${ordPaid[o.id] ? ' · <strong>Apmokėta internetu ✓</strong>' : ''}</dd>${o.return_requested_at ? '<dt>Grąžinimas</dt><dd><strong>Pirkėjas prašo grąžinti detalę</strong>' + (o.return_note ? ': ' + esc(o.return_note) : '') + '</dd>' : ''}${o.note ? `<dt>Žinutė</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
     ${acts ? `<div class="acts">${acts}</div>` : ''}<span class="phoneOut code" style="font-size:.95rem"></span></div>`;
 }
 async function openOrders(tab) {
@@ -1165,7 +1167,7 @@ async function openOrders(tab) {
   $('ordBody').innerHTML = '<p class="fit">Kraunama...</p>'; showSheet('orders');
   const [o, f] = await Promise.all([
     sb.from('orders').select(
-      'id,listing_id,title,price,ship_price,buyer_name,buyer_phone,shipping,ship_to,payment,note,status,created_at,seller_id,buyer_id,seller:profiles!orders_seller_id_fkey(display_name)')
+      'id,listing_id,title,price,ship_price,buyer_name,buyer_phone,shipping,ship_to,payment,note,status,created_at,return_requested_at,return_note,seller_id,buyer_id,seller:profiles!orders_seller_id_fkey(display_name)')
       .order('created_at', { ascending: false }),
     sb.from('offers').select('id,listing_id,title,list_price,amount,status,created_at,seller_id,buyer_id').order('created_at', { ascending: false })
   ]);
@@ -1196,6 +1198,16 @@ async function ordersClick(e) {
     if (r.url) { location.href = r.url; return; }
     b.disabled = false; b.textContent = old;
     toast(PAY_ERR[r.error] || 'Nepavyko pradėti apmokėjimo');
+    return;
+  }
+  if (b.dataset.return) {
+    const why = prompt('Trumpai nurodykite grąžinimo priežastį (neprivaloma). Detalė turi būti neįmontuota, tokios pat būklės ir tvarkingoje pakuotėje.');
+    if (why === null) return;
+    b.disabled = true;
+    const { error } = await sb.rpc('request_return', { p_order: b.dataset.return, p_note: why });
+    if (!error) { toast('Prašymas išsiųstas pardavėjui. Susisiekite su juo dėl detalės siuntimo.'); openOrders('buy'); return; }
+    b.disabled = false;
+    toast(/too_late/.test(error.message) ? 'Grąžinimo laikas (14 dienų) pasibaigė.' : /already_requested/.test(error.message) ? 'Prašymas jau išsiųstas.' : 'Nepavyko išsiųsti prašymo.');
     return;
   }
   if (b.dataset.refund) {
